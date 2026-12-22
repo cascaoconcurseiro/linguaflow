@@ -340,7 +340,7 @@ QA visual. Essas validações são manuais e devem ser declaradas no PR.
 A versão aparece em **quatro lugares que precisam andar juntos**: `package.json`, `manifest.json`, `dashboard/sw.js`
 (nome do cache e URLs da casca) e `dashboard/js/core/app.js` (`CLIENT_BUILD`). Quem confere: `scripts/package-extension.mjs`
 (`package.json` × `manifest.json`) e `tests/release-smoke.mjs` (manifest × `CLIENT_BUILD` × nome do cache). O `?v=` de
-`dashboard/dashboard.html` e da casca do `sw.js` **não** é conferido por teste: atualize à mão. Passos de uma versão: atualizar `CHANGELOG.md` → subir a versão nos lugares acima → PR → CI verde → merge
+`dashboard/dashboard.html` e da casca do `sw.js` também é conferido pelo teste de release. Passos de uma versão: atualizar `CHANGELOG.md` → subir a versão nos lugares acima → PR → CI verde → merge
 (a Vercel publica o dashboard) → `npm run build:extension` gera o `.zip` em `dist/` (ignorado pelo git).
 
 ---

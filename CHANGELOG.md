@@ -1,5 +1,8 @@
 # Changelog
 
+## [3.0.70] — Publicação do design editorial (#570)
+- Sincroniza a versão do painel e do pacote da extensão após a falha de publicação de 3.0.69. A validação de entrega agora também verifica a URL do aplicativo no cache da PWA.
+
 ## [3.0.69] — Design editorial responsivo (#570)
 - Hoje destaca a primeira atividade e a meta de cartões do plano. A semana mostra dias com atividade registrada. Uma história recente pode ser reaberta em Leitura.
 - Leitura ganha acesso direto nas duas barras de navegação. Revisão, aulas, Cofre e demais telas recebem ajustes de hierarquia e adaptação a telas menores.

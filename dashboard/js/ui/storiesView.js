@@ -20,7 +20,8 @@ import { generateStory, getReencounterWords } from './stories/storyGeneration.js
 
 let storiesDocumentController = null;
 
-export function renderStories(container, app) {
+export function renderStories(container, app, params = {}) {
+  let requestedStory = params.storyId;
   storiesDocumentController?.abort();
   const documentController = new AbortController();
   storiesDocumentController = documentController;
@@ -784,7 +785,7 @@ export function renderStories(container, app) {
           event.stopPropagation();
           removeStory(story);
         });
-        div.querySelector('.story-open').addEventListener('click', () => {
+        const openStory = () => {
           stopFullStoryTTS();
           storyTitleDisplay.textContent = story.title;
           storyLevelBadge.textContent = story.level;
@@ -797,8 +798,15 @@ export function renderStories(container, app) {
           renderStoryText(story.text, false);
           const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
           storyContainer.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
-        });
+        };
+        div.querySelector('.story-open').addEventListener('click', openStory);
         historyList.appendChild(div);
+        if (requestedStory && requestedStory === story.id && !documentController.signal.aborted && !panelHistory.hidden) {
+          requestedStory = null;
+          openStory();
+          storyTitleDisplay.tabIndex = -1;
+          storyTitleDisplay.focus({ preventScroll: true });
+        }
       });
     }
   }
@@ -1366,4 +1374,5 @@ export function renderStories(container, app) {
       floatingToolbar.style.display = 'none';
     }
   }, { signal: documentController.signal });
+  if (params.history) switchTab(false);
 }

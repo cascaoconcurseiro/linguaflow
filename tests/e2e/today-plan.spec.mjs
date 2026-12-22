@@ -17,6 +17,16 @@ const contrast = (page, selector) => page.evaluate((sel) => {
   return (Math.max(fg, back) + 0.05) / (Math.min(fg, back) + 0.05);
 }, selector);
 
+test('o plano editorial usa a meta do dia e oferece a semana e a leitura', async ({ page }) => {
+  await open(page, 'backlog');
+  await expect(page.locator('.stats-grid .stat-value').first()).toHaveText('41');
+  await expect(page.locator('.plan-week time')).toHaveCount(7);
+  await expect(page.locator('.plan-week [aria-current=date]')).toHaveCount(1);
+  await page.locator('#home-open-progress').click();
+  await page.locator('#btn-primary-stories').click();
+  expect(await page.evaluate(() => window.__preview.navigations.map(n => n.route))).toEqual(['progress','stories']);
+});
+
 test('fila vencida: plano com 3 passos na ordem, tempo e teto diário de revisões', async ({ page }) => {
   await open(page, 'backlog');
   const plan = page.locator('#home-primary-plan');
@@ -24,7 +34,7 @@ test('fila vencida: plano com 3 passos na ordem, tempo e teto diário de revisõ
   await expect(plan.getByRole('heading', { level: 1 })).toContainText(/Cerca de \d+ min hoje/);
   const items = plan.getByRole('listitem');
   await expect(items).toHaveCount(3);
-  await expect(items.nth(0)).toContainText('Revisar cards');
+  await expect(items.nth(0)).toContainText('Relembre suas expressões');
   await expect(items.nth(0)).toContainText('41 cards');
   await expect(items.nth(0)).toContainText('6 voltando em minutos');
   await expect(items.nth(0)).toContainText('mais 39 ficam para outro dia');
@@ -37,7 +47,7 @@ test('fila vencida: plano com 3 passos na ordem, tempo e teto diário de revisõ
 
 test('teclado: Tab chega ao botão principal com foco visível e Enter abre a rota certa', async ({ page }) => {
   await open(page, 'backlog');
-  const primary = page.getByRole('button', { name: 'Começar: Revisar cards' });
+  const primary = page.getByRole('button', { name: 'Começar revisão: Relembre suas expressões' });
   for (let i = 0; i < 30 && !(await primary.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
   await expect(primary).toBeFocused();
   const outline = await primary.evaluate((el) => getComputedStyle(el).outlineStyle);
@@ -59,7 +69,7 @@ test('celular 375 px: sem rolagem horizontal e todos os botões ao alcance', asy
   await open(page, 'backlog');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  for (const name of ['Começar: Revisar cards', 'Ir para: Revisar frases do curso', 'Ir para: Próxima lição do curso']) {
+  for (const name of ['Começar revisão: Relembre suas expressões', 'Ir para: Revisar frases do curso', 'Ir para: Próxima lição do curso']) {
     const box = await page.getByRole('button', { name }).boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(44 - 1);
     expect(box.height).toBeGreaterThanOrEqual(44 - 1);
@@ -129,4 +139,15 @@ test('meta diária do curso (#501): a faixa do Início (plano desligado) mostra 
   const counts = page.locator('.home-course-counts');
   await expect(counts).toContainText('20 revisões para hoje · +184 na fila');
   await expect(counts).not.toContainText('204');
+});
+
+test('Leitura respeita o arquivo e não expõe a história em erro de consulta',async ({page})=>{
+  await open(page,'story');
+  await page.locator('#home-open-story').click();
+  expect(await page.evaluate(()=>window.__preview.navigations)).toEqual([{route:'stories',params:{history:true,storyId:'s1'}}]);
+  for (const scenario of ['story-archived','story-fail']) {
+    await open(page,scenario);
+    await expect(page.locator('#home-open-story')).toHaveCount(0);
+    await expect(page.locator('#btn-primary-stories')).toBeVisible();
+  }
 });

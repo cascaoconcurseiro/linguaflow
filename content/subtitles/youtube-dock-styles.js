@@ -8,15 +8,13 @@ export const YOUTUBE_DOCK_CSS = `
             gap: 4px;
             height: 38px;
             padding: 0 8px;
-            border-radius: 999px;
-            background: rgba(8, 12, 22, 0.82);
+            border-radius: 10px;
+            background: #172943;
             border: 1px solid rgba(255, 255, 255, 0.16);
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-            backdrop-filter: blur(12px) saturate(150%);
             margin-right: 6px;
             vertical-align: middle;
             box-sizing: border-box;
-            transition: all 0.2s ease;
+            transition: background-color 0.16s ease;
             flex-shrink: 0;
           }
           .lf-dock-btn {
@@ -40,7 +38,7 @@ export const YOUTUBE_DOCK_CSS = `
           .lf-dock-btn:focus-visible {
             background: rgba(56, 189, 248, 0.22);
             color: #7dd3fc;
-            transform: scale(1.08);
+
           }
           .lf-dock-btn[data-action="previous"],
           .lf-dock-btn[data-action="next"] {
@@ -502,6 +500,18 @@ export const YOUTUBE_DOCK_CSS = `
             color: #94a3b8;
             text-align: center;
             line-height: 1.3;
+          }
+          #lf-yt-horizontal-dock button:focus-visible,
+          #lf-speed-popover :focus-visible {
+            outline: 2px solid #e6eefc;
+            outline-offset: 1px;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            #lf-yt-horizontal-dock, #lf-yt-horizontal-dock *,
+            #lf-speed-popover, #lf-speed-popover * {
+              transition: none !important;
+              animation: none !important;
+            }
           }
           @keyframes lfFadeInUp {
             from { opacity: 0; transform: translateY(6px); }

@@ -1,6 +1,7 @@
 // dashboard/js/ui/todayPlanView.js — Bloco "Plano de hoje" do Início (#495): passos numerados, tempo estimado e um botão principal.
 import { escapeHTML } from '../../../utils/html.js';
 import { INTAKE_RELEASE_PER_DAY } from '../../../utils/intake-guard.js';
+import { addLocalDays, localDateKey } from '../../../utils/local-day.js';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -9,7 +10,7 @@ function stepCopy(step) {
     const parts = [plural(step.count, 'card', 'cards')];
     if (step.learning > 0) parts.push(`${step.learning} voltando em minutos`);
     if (step.overflow > 0) parts.push(`mais ${step.overflow} ficam para outro dia`);
-    return { title: 'Revisar cards', detail: parts.join(' · ') };
+    return { title: 'Relembre suas expressões', detail: parts.join(' · ') };
   }
   if (step.id === 'course-reviews') {
     if (step.overflow > 0) {
@@ -25,19 +26,43 @@ function stepCopy(step) {
 
 function renderStep(step, index, isPrimary) {
   const { title, detail } = stepCopy(step);
+  const action = isPrimary ? (step.id === 'cards' ? 'Começar revisão' : 'Começar') : 'Ir';
   const params = step.params ? escapeHTML(JSON.stringify(step.params)) : '';
   return `<li class="today-step${isPrimary ? ' is-primary' : ''}">
+    ${isPrimary ? `<span class="plan-kicker">${step.id === 'cards' ? 'Revisão do Cofre' : 'Curso'}</span>` : ''}
     <span class="today-step-num" aria-hidden="true">${index + 1}</span>
     <div class="today-step-body">
       <strong>${escapeHTML(title)}</strong>
       <span>${escapeHTML(detail)}</span>
     </div>
     <span class="today-step-time">${step.minutes} min</span>
-    <button type="button" class="${isPrimary ? 'btn-action' : 'btn today-step-secondary'}" data-plan-step="${escapeHTML(step.id)}" data-plan-route="${escapeHTML(step.route)}"${params ? ` data-plan-params="${params}"` : ''} aria-label="${escapeHTML(`${isPrimary ? 'Começar' : 'Ir para'}: ${title}`)}">${isPrimary ? 'Começar' : 'Ir'}<span aria-hidden="true"> →</span></button>
+    <button type="button" class="${isPrimary ? 'btn-action' : 'btn today-step-secondary'}" data-plan-step="${escapeHTML(step.id)}" data-plan-route="${escapeHTML(step.route)}"${params ? ` data-plan-params="${params}"` : ''} aria-label="${escapeHTML(`${isPrimary ? action : 'Ir para'}: ${title}`)}">${action}<span aria-hidden="true"> →</span></button>
   </li>`;
 }
 
-export function renderTodayPlan(plan, { reviewsToday = 0 } = {}) {
+function renderWeek(activeDays, recentStory) {
+  const now = new Date();
+  const monday = addLocalDays(-((now.getDay() + 6) % 7), now);
+  const days = ['S','T','Q','Q','S','S','D'].map((label, i) => {
+    const date = addLocalDays(i, monday);
+    const key = localDateKey(date);
+    const studied = activeDays.has(key);
+    return `<time datetime="${key}" ${key === localDateKey(now) ? 'aria-current="date"' : ''}
+      aria-label="${date.toLocaleDateString('pt-BR', {dateStyle:'full'})}${studied ? ', com estudo' : ''}">
+      ${label}<span class="${studied ? 'studied' : ''}">${studied ? '✓' : date.getDate()}</span></time>`;
+  }).join('');
+  return `<aside class="plan-aside">
+    <h2>Sua semana</h2><div class="plan-week">${days}</div>
+    <button type="button" class="plan-link" id="home-open-progress">Ver progresso <span aria-hidden="true">→</span></button>
+    <h2>Leitura</h2>
+    ${recentStory ? `<button type="button" id="home-open-story"><span class="plan-cover" aria-hidden="true"></span>
+      <span><strong>${escapeHTML(recentStory.title)}</strong><small>História guiada · ${escapeHTML(recentStory.level || '')}</small>
+      <span class="plan-link">Abrir história →</span></span></button>` : ''}
+    <button type="button" id="btn-primary-stories" class="plan-link">Criar uma história <span aria-hidden="true">→</span></button>
+  </aside>`;
+}
+
+export function renderTodayPlan(plan, { reviewsToday = 0, todayLabel = '', activeDays = new Set(), recentStory } = {}) {
   const notes = [];
   if (plan.courseUnavailable) {
     notes.push(`<p class="today-note" role="status">O curso não carregou agora; o plano mostra só seus cards. <button type="button" id="btn-home-course-retry" class="home-course-link">Tentar novamente</button></p>`);
@@ -64,16 +89,17 @@ export function renderTodayPlan(plan, { reviewsToday = 0 } = {}) {
   }
   const steps = plan.steps.map((step, i) => renderStep(step, i, i === 0)).join('');
   return `<section id="home-primary-plan" class="home-primary-plan today-plan" data-plan-kind="today-pending" aria-labelledby="home-primary-title">
-    ${head}
-    <h1 id="home-primary-title">Cerca de ${plan.totalMinutes} min hoje</h1>
-    <p class="home-primary-reason">Uma fila só: primeiro o que está vencido, depois a próxima lição. O tempo é uma estimativa.</p>
-    <ol class="today-steps" aria-label="Passos do plano de hoje">${steps}</ol>
-    ${notes.join('')}
-    <button type="button" id="btn-primary-stories" class="home-story-shortcut is-compact today-optional">
-      <span class="home-story-shortcut-kicker">OPCIONAL</span>
-      <strong>Criar uma história</strong>
-      <span>Escolha nível, duração e objetivo</span>
-    </button>
+    <div class="plan-kicker">${escapeHTML(todayLabel)}</div>
+    <h1 id="home-primary-title">Seu estudo de hoje
+      <span class="home-primary-reason">Cerca de ${plan.totalMinutes} min hoje · ${plural(plan.steps.length,'atividade','atividades')}</span>
+    </h1>
+    <div class="plan-spread">
+      <div>
+        <ol class="today-steps" aria-label="Passos do plano de hoje">${steps}</ol>
+        ${notes.join('')}
+      </div>
+      ${renderWeek(activeDays,recentStory)}
+    </div>
   </section>`;
 }
 

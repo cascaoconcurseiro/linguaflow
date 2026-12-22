@@ -1,14 +1,18 @@
 // Service Worker do Web App (Vercel) — estudo offline
 // Estratégias: app shell pré-cacheado; network-first para código;
 // navegação network-first com fallback pro shell; Supabase NUNCA é cacheado.
-const CACHE_NAME = 'linguaflow-v3.0.68';
+const CACHE_NAME = 'linguaflow-v3.0.69';
 
 // URLs como o Vercel serve de verdade (via rewrites de vercel.json)
 const APP_SHELL = [
   '/',
-  '/js/core/app.js?v=3.0.68',
+  '/js/core/app.js?v=3.0.69',
   '/css/globals.css?v=editorial-115',
   '/css/editorial.css?v=119',
+  '/css/editorial-study.css?v=1',
+  '/css/editorial-sections.css?v=1',
+  '/css/editorial-home.css?v=1',
+  '/icons/coast-570.svg',
   '/manifest.webmanifest',
   '/icons/icon192.png',
   '/icons/icon512.png',

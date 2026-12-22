@@ -56,7 +56,12 @@ export class SettingsPanel {
       cefrColorC2: '#c084fc', // Roxo
     };
 
-    this._init();
+    // O dock pode receber um clique antes de a leitura das preferências terminar.
+    const ready = this._init();
+    window.addEventListener('LF_TOGGLE_SETTINGS', async () => {
+      if (!this.shadow) await ready;
+      if (!this._abort.signal.aborted) this.toggle();
+    }, { signal: this._abort.signal });
   }
 
   async _init() {
@@ -66,7 +71,8 @@ export class SettingsPanel {
     } catch (e) {
       console.debug('[SettingsPanel] Could not read settings, using defaults:', e.message);
     }
-    this._buildDOM(); // FIX: Agora o painel é construído
+    if (this._abort.signal.aborted) return;
+    this._buildDOM();
     this._attachListeners();
     this._applyToEngine();
     if (!document.getElementById('linguaflow-subtitle-host')) {
@@ -119,7 +125,6 @@ export class SettingsPanel {
       }
       if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
     }, { signal: this._abort.signal });
-    window.addEventListener('LF_TOGGLE_SETTINGS', () => this.toggle(), { signal: this._abort.signal });
 
     // Atualiza preview em tempo real quando sliders de fonte mudam
     const s = this.shadow;

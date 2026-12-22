@@ -202,6 +202,7 @@ export async function renderHome(container, app) {
     const storiesPromise = typeof db?.getStories === 'function'
       ? db.getStories(50).catch(() => [])
       : Promise.resolve([]);
+    const archivePromise = db?.getSetting?.('lf_archived_stories').catch(() => undefined);
     const coursePromise = loadCourseStripModel(db);
     const vaultCapPromise = typeof db?.getSetting === 'function'
       ? db.getSetting('lf_vault_cap').catch(() => null)
@@ -249,6 +250,8 @@ export async function renderHome(container, app) {
     let weakCategory = null;   // categoria mais fraca da semana (missão de foco)
     let weakCatReviewsToday = 0;
     let storiesCount = 0;
+    let recentStory;
+    const activeDays = new Set((safeStats.sessions || []).filter(s => s.seconds > 0).map(s => s.date));
     let vaultCap = 0, vaultActive = 0, vaultWaiting = [], vaultRetireCandidate = null, vaultWordById = {};      // Onda 8: usado nas conquistas ("1ª história" etc.)
     let supplementaryDataAvailable = true;
     let videoWords = { total: 0, stable: 0 };
@@ -281,6 +284,7 @@ export async function renderHome(container, app) {
         currentFlag = sourceLang.toUpperCase();
         const log30 = stats.reviewLog || [];
         const activityDate = (row) => row?.ts ? localDateKey(row.ts) : row?.date;
+        for (const row of log30) activeDays.add(activityDate(row));
         const logToday = log30.filter(r => activityDate(r) === todayISO);
         reviewsToday = logToday.length;
         // Prática de curso também é estudo do dia: sem isso o aviso de ofensiva
@@ -288,6 +292,15 @@ export async function renderHome(container, app) {
         const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
         try { coursePracticedToday = Boolean(await db?.courses?.hasPracticeSince?.(dayStart.toISOString())); } catch { /* sem o sinal do curso, vale só o Cofre */ }
         storiesCount = (stories || []).length;
+        if (storiesCount) {
+            try {
+                const raw = await archivePromise;
+                if (raw !== undefined) {
+                    const archived = new Set(JSON.parse(raw || '[]'));
+                    recentStory = stories.find(s => s.id && s.title && !archived.has(String(s.id)));
+                }
+            } catch { recentStory = null; }
+        }
 
         // A7: estado do teto do cofre para o banner
         try {
@@ -436,6 +449,10 @@ export async function renderHome(container, app) {
     // Plano de hoje (#495): fila única curso + cards. 'off' volta ao bloco anterior.
     const todayPlanOn = String(todayPlanSettingResult?.value ?? '').toLowerCase() !== 'off';
     let planHtml = '';
+    let cardsToday = safeStats.dueCards || 0;
+    const todayLabel = new Intl.DateTimeFormat('pt-BR', {
+        weekday: 'long', day: 'numeric', month: 'long',
+    }).format(new Date());
     if (todayPlanOn && todayAction.kind !== 'first-context') {
         const plan = buildTodayPlan({
             dueCards: safeStats.dueCards,
@@ -450,7 +467,9 @@ export async function renderHome(container, app) {
             heldCount: releaseResult?.held,
         });
         if (plan.state === 'done' && reviewsToday > 0) db?.logUsageEvent?.('today_plan_done')?.catch?.(() => {});
-        planHtml = renderTodayPlan(plan, { reviewsToday });
+        cardsToday = plan.steps.find(step => step.id === 'cards')?.count ?? 0;
+        if (coursePracticedToday || courseModel?.todaySeconds > 0) activeDays.add(todayISO);
+        planHtml = renderTodayPlan(plan, { reviewsToday, todayLabel, activeDays, recentStory });
     }
 
     const activeBanner = pickHomeBanner({
@@ -459,23 +478,18 @@ export async function renderHome(container, app) {
         vault: vaultCap > 0 && (vaultWaiting.length > 0 || vaultActive >= vaultCap),
     });
 
-    const todayLabel = new Intl.DateTimeFormat('pt-BR', {
-        weekday: 'short', day: '2-digit', month: 'short',
-    }).format(new Date()).replace(/\./g, '');
-
     if (myGen !== _homeRenderGen || app?.renderSignal?.aborted) return;
     container.innerHTML = `
         <div class="gamified-home">
             <div class="dashboard-main">
-                    <div class="dashboard-header">
+                    ${planHtml ? '' : `<div class="dashboard-header">
                     <div class="dashboard-header-row">
                         <div>
                             <h2>Hoje</h2>
-                            <p>Uma próxima ação clara, escolhida pelo estado real da sua memória.</p>
                         </div>
                         <span class="home-date-label" aria-label="Data de hoje">${todayLabel}</span>
                     </div>
-                </div>
+                </div>`}
 
                 ${supplementaryDataAvailable ? '' : `
                 <div class="home-data-warning" role="status">
@@ -505,7 +519,7 @@ export async function renderHome(container, app) {
                 <div class="stats-grid">
                     <div class="stat-card">
                         <span class="stat-symbol" aria-hidden="true">▤</span>
-                        <div class="stat-value">${safeStats.dueCards || 0}</div>
+                        <div class="stat-value">${cardsToday}</div>
                         <div class="stat-label">Cartões para hoje</div>
                         ${dueLearningNow > 0 ? `<div class="stat-note" title="Frases começando voltam em minutos dentro desta sessão">${dueLearningNow} começando</div>` : ''}
                     </div>
@@ -805,6 +819,8 @@ export async function renderHome(container, app) {
         renderHome(container, app);
     });
     document.getElementById('btn-primary-stories')?.addEventListener('click', () => app?.navigate?.('stories'));
+    container.querySelector('#home-open-progress')?.addEventListener('click', () => app.navigate('progress'));
+    container.querySelector('#home-open-story')?.addEventListener('click', () => app.navigate('stories', { history: true, storyId: recentStory.id }));
     document.getElementById('btn-home-course-continue')?.addEventListener('click', (e) => {
         const { courseId, lessonId, courseTab } = e.currentTarget.dataset;
         app?.navigate?.('courses', courseTab ? { tab: courseTab } : { tab: 'course', courseId, openLessonId: lessonId || null });

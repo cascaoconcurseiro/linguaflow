@@ -351,3 +351,24 @@ test.describe('revisão e acessibilidade', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 });
+
+test('375 px: contador do exercício fica em uma linha e ações têm espaço para toque', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page);
+  await page.addStyleTag({ url: '/dashboard/css/editorial-sections.css' });
+  await expect(counter(page)).toHaveText('1 / 2');
+  const lines = await counter(page).evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getClientRects().length;
+  });
+  expect(lines).toBe(1);
+  const controls = page.locator('.course-player-topbar button:visible');
+  expect(await controls.count()).toBeGreaterThan(0);
+  for (const control of await controls.all()) {
+    const box = await control.boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+  }
+});

@@ -345,8 +345,8 @@ export async function renderStudy(container, app, params = {}) {
           </div>
 
           <div class="study-front-actions">
-            <button id="hint-btn" type="button" class="btn btn-secondary hidden" title="Ver na frase antes de virar (Atalho: H)">Ver na frase (H)</button>
-            <button id="reveal-btn" class="btn btn-primary reveal-btn">Revelar (Espaço)</button>
+            <button id="hint-btn" type="button" class="btn btn-secondary hidden" aria-keyshortcuts="H" title="Ver na frase antes de virar">Ver na frase</button>
+            <button id="reveal-btn" type="button" class="btn btn-primary reveal-btn" aria-keyshortcuts="Space">Revelar resposta</button>
           </div>
         </div>
 
@@ -953,13 +953,13 @@ async function loadNextCard(app) {
   const revealBtn = document.getElementById('reveal-btn');
   revealBtn.classList.remove('hidden');
   revealBtn.disabled = true;
-  revealBtn.textContent = 'Revelar (Espaço)';
+  revealBtn.textContent = 'Revelar resposta';
 
   const hintBtn = document.getElementById('hint-btn');
   if (hintBtn) {
     hintBtn.classList.add('hidden');
     hintBtn.disabled = false;
-    hintBtn.textContent = 'Ver na frase (H)';
+    hintBtn.textContent = 'Ver na frase';
   }
   const hintEl = document.getElementById('pump-context-hint');
   if (hintEl) {
@@ -1162,7 +1162,7 @@ function renderFront(card, word, context) {
   if (hintBtn && hasContextHint) {
     hintBtn.classList.remove('hidden');
     hintBtn.disabled = false;
-    hintBtn.textContent = 'Ver na frase (H)';
+    hintBtn.textContent = 'Ver na frase';
     hintBtn.onclick = () => {
       showContextHint(card, context);
     };
@@ -1173,9 +1173,9 @@ function renderFront(card, word, context) {
   const revealBtn = document.getElementById('reveal-btn');
   revealBtn.disabled = false;
   if (cardFlipMode === 'classic_3step') {
-    revealBtn.textContent = 'Ver na frase (Espaço)';
+    revealBtn.textContent = 'Ver na frase';
   } else {
-    revealBtn.textContent = 'Virar card (Espaço)';
+    revealBtn.textContent = 'Revelar resposta';
   }
 }
 
@@ -1485,7 +1485,7 @@ async function revealCard(options = {}) {
     const sentenceEl = document.getElementById('pump-sentence');
     sentenceEl.innerHTML = card._clozeHtml || escapeHtml(context);
     const revealBtn = document.getElementById('reveal-btn');
-    revealBtn.textContent = 'Revelar resposta (Espaço)';
+    revealBtn.textContent = 'Revelar resposta';
     const status = document.getElementById('study-status');
     if (status) status.textContent = 'Palavra mostrada no contexto. Revele quando lembrar o significado.';
     if (audioAutoFront) playCurrentAudio();

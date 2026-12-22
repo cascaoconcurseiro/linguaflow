@@ -46,12 +46,16 @@ const db = {
     const due = s.cards.filter((c) => !c.suspended);
     return { totalWords: Math.max(1, s.words.length), dueCards: due.length, dueLearning: due.filter((c) => c.status === 'learning').length, sessions: [], byStatus: {}, userStats: { streak: 0, xp_today: 0 }, reviewLog };
   },
-  async getSetting(key) { return settings[key] ?? null; },
+  async getSetting(key) {
+    if (key === 'lf_archived_stories' && scenario === 'story-fail') throw new Error('offline');
+    if (key === 'lf_archived_stories' && scenario === 'story-archived') return '["s1"]';
+    return settings[key] ?? null;
+  },
   async setSetting(key, value) { settings[key] = value; },
   async getAllWords() { return s.words; },
   async getAllCards() { return cards; },
   async getAllKnownWords() { return []; },
-  async getStories() { return []; },
+  async getStories() { return scenario.startsWith('story') ? [{ id:'s1', title:'A short story', level:'A2' }] : []; },
   async setCardSuspended() {},
   async addTagsToWord() {},
   async logUsageEvent(event) { events.push(event); },

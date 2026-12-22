@@ -7,6 +7,16 @@ import { readDbSource } from './helpers/db-source.mjs';
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const bytes = (path) => readFile(new URL(`../${path}`, import.meta.url));
 
+test('popup mostra o estado de carregamento e usa fontes locais como o painel', async () => {
+  const html = await read('popup/popup.html');
+  assert.match(html, /id="area-loading" role="status"/);
+  assert.match(html, /id="cards-due-box" role="status"/);
+  for (const font of ['DMSans.ttf', 'LibreCaslonText.ttf']) {
+    assert.ok(html.includes('../assets/fonts/' + font));
+    assert.ok((await bytes('assets/fonts/' + font)).length > 0);
+  }
+});
+
 // Largura e altura vêm do cabeçalho IHDR do PNG (bytes 16–23), sem depender de biblioteca de imagem.
 async function pngSize(path) {
   const buf = await bytes(path);

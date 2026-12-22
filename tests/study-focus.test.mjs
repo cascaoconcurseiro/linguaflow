@@ -49,8 +49,9 @@ assert.match(source, /button\?\.setAttribute\('aria-busy', 'true'\)/,
   'estado do áudio é comunicado sem simular botão toggle');
 assert.match(source, /card\._classicStage = 'word'/,
   'card clássico começa numa tela só com a palavra');
-assert.match(source, /revealBtn\.textContent = 'Ver na frase \(Espaço\)'/,
+assert.match(source, /revealBtn\.textContent = 'Ver na frase'/,
   'primeira ação avança para o contexto, sem revelar a tradução');
+assert.match(source, /id="reveal-btn"[^>]*aria-keyshortcuts="Space"/, 'atalho continua anunciado no botão');
 assert.match(source, /card\._classicStage = 'context'/,
   'segunda tela mostra a palavra dentro da frase');
 assert.match(source, /setClipLoop\(false\)/,

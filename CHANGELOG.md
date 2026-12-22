@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.0.69] — Design editorial responsivo (#570)
+- Hoje destaca a primeira atividade e a meta de cartões do plano. A semana mostra dias com atividade registrada. Uma história recente pode ser reaberta em Leitura.
+- Leitura ganha acesso direto nas duas barras de navegação. Revisão, aulas, Cofre e demais telas recebem ajustes de hierarquia e adaptação a telas menores.
+- O popup, o painel de legendas e os controles do YouTube acompanham o novo visual. O painel de configurações recebe cliques enquanto carrega as preferências.
+
 ## Refatoração dos arquivos grandes, sem mudança de comportamento (#565)
 - `studyView.js` (2.709 → ~2.250 linhas), `storiesView.js` (1.557 → ~1.370) e `service-worker.js` (1.657 → ~950) perderam os blocos autocontidos, que viraram módulos de uma responsabilidade: `ui/study/` (Youglish, feedback, texto/intervalos, janelas do cartão), `ui/stories/` (formato, tradução, geração) e `background/` (`dictionary.js`, `ai-requests.js`, `word-classifier.js`). O fluxo central de cada arquivo ficou onde estava; o que dependia de dezenas de variáveis da tela (clique na palavra, histórico) foi deixado de fora de propósito.
 - A checagem "estou na extensão?" estava copiada em 7 arquivos (a de Histórias divergia das demais); agora existe uma só, em `dashboard/js/core/env.js`.

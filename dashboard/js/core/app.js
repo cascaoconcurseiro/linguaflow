@@ -20,9 +20,9 @@ const renderAdmin = (...args) => import('../ui/adminView.js').then((m) => m.rend
 const renderCourses = (...args) => import('../ui/coursesView.js').then((m) => m.renderCourses(...args));
 const renderCoursePractice = (...args) => import('../ui/coursePracticeView.js').then((m) => m.renderCoursePractice(...args));
 
-const CLIENT_BUILD = '3.0.68';
+const CLIENT_BUILD = '3.0.69';
 // Rotas cujo render recebe os parâmetros de navegação (lição, modo, aba).
-const ROUTES_WITH_PARAMS = new Set(['study', 'courses', 'course-practice', 'library']);
+const ROUTES_WITH_PARAMS = new Set(['study', 'courses', 'course-practice', 'library', 'stories']);
 // Rotas restauradas ao recarregar (hash da URL). O player volta para Cursos:
 // a sessão parcial já foi salva ao sair e a lição precisa de parâmetros.
 const RESTORABLE_ROUTES = new Set(['home', 'courses', 'library', 'progress', 'stories', 'settings', 'fluency-check']);
@@ -161,12 +161,12 @@ class App {
     this.navBtns.forEach(btn => {
       btn.addEventListener('click', (e) => {
         const route = e.currentTarget.dataset.route;
-        if(route) this.navigate(route);
+        if(route) this.navigate(route, route === 'stories' ? { history: true } : {});
       });
     });
     this.mobileNavBtns.forEach(btn => btn.addEventListener('click', (event) => {
       const route = event.currentTarget.dataset.route;
-      if (route) this.navigate(route);
+      if (route) this.navigate(route, route === 'stories' ? { history: true } : {});
     }));
     this.profileMenuToggle?.addEventListener('click', (event) => {
       event.stopPropagation();

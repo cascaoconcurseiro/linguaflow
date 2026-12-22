@@ -13,6 +13,33 @@ import {
 import { setupPlayerHotkeys } from '../content/subtitles/player-hotkeys.js';
 import { readEngineSource } from './helpers/engine-source.mjs';
 import { readSettingsPanelSource } from './helpers/settings-panel-source.mjs';
+import { SettingsPanel } from '../content/settings-panel.js';
+
+test('o primeiro clique no dock aguarda as configurações e respeita a saída da página', async () => {
+  const previous = globalThis.window;
+  globalThis.window = new EventTarget();
+  try {
+    let resolve;
+    const loaded = new Promise(done => { resolve = done; });
+    class SlowPanel extends SettingsPanel {
+      async _init() { await loaded; this.shadow = {}; }
+      open() { this.isOpen = true; }
+    }
+    const active = new SlowPanel({});
+    const disposed = new SlowPanel({});
+    window.dispatchEvent(new Event('LF_TOGGLE_SETTINGS'));
+    assert.equal(active.isOpen, false);
+    disposed.destroy();
+    resolve();
+    await new Promise(done => setImmediate(done));
+    assert.equal(active.isOpen, true);
+    assert.equal(disposed.isOpen, false);
+    active.destroy();
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});
 
 test('padrão: desligado; só liga se o usuário ligou nesta sessão do navegador', () => {
   for (const platform of ['youtube', 'max']) {

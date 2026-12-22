@@ -166,6 +166,7 @@ da página (posição do dock, velocidade). Tudo isso é **cache descartável**;
 - **Roteador:** em `app.js`. As telas pesadas são carregadas sob demanda (`import()`); o container de cada tela é um `Proxy`
   que **recusa escrita de uma renderização substituída**, então uma resposta atrasada nunca desenha sobre a tela errada.
   A rota restaurável fica no hash da URL (`js/core/routeHash.js`).
+- **Navegação (#570)** — Hoje, Cursos, Leitura, Cofre e Progresso compartilham a mesma ordem no desktop e no celular. Leitura abre a lista de histórias. O atalho de criação continua abrindo o formulário. O plano usa a meta diária de cartões, as sessões e as revisões registradas. O atalho para uma história recente depende da consulta de arquivamento.
 - **Rotas e arquivos:**
 
 | Rota | Tela | Rota | Tela |
@@ -180,7 +181,7 @@ da página (posição do dock, velocidade). Tudo isso é **cache descartável**;
 
 - **PWA (`dashboard/sw.js`):** casca do app em cache, **rede primeiro** para código e navegação, nunca cacheia o Supabase.
   O nome do cache carrega a versão; versões antigas são apagadas.
-- **Estilos:** `dashboard/css/` (`globals.css` com os tokens, `editorial.css`, `course-*.css`, `admin.css`).
+- **Estilos:** `dashboard/css/` (`globals.css` com os tokens, `editorial.css`, `editorial-*.css`, `course-*.css`, `admin.css`).
 - **Telas devem ter** estados de carregamento, vazio, erro e sucesso (`ui/viewState.js`), teclado e foco visível.
 
 ---
@@ -623,6 +624,9 @@ Revisão do curso (#531): agenda no servidor com teto de 30 dias no Fácil e ava
 | `dashboard/css/admin.css` | P | Console administrativo (#408). Carregado sob demanda por dashboard/js/ui/admin/adminShared.js. |
 | `dashboard/css/course-player.css` | G | LinguaFlow — Player de Prática Palavra por Palavra (Fullscreen / Modo Foco) Arquivo: dashboard/css/course-player.css Diretriz: Foco imersivo total, latência zero, feed… |
 | `dashboard/css/course-system.css` | G | LinguaFlow — Subsistema de Cursos Autônomo & Design System Arquivo: dashboard/css/course-system.css Diretriz: "Menos é mais", visual editorial premium, tipografia limp… |
+| `dashboard/css/editorial-home.css` | P | #570 — Navegação e plano. Reutiliza os tokens do tema editorial. |
+| `dashboard/css/editorial-sections.css` | M | LinguaFlow #570 — estilos de apresentação, sem dependência de rotas ou dados. |
+| `dashboard/css/editorial-study.css` | P | O verso preserva a área reservada ao painel de avaliação e sua rolagem. |
 | `dashboard/css/editorial.css` | M | Issue #114 — shared editorial direction. Scoped specificity intentionally wins over legacy view-injected styles; data and scheduling stay untouched. |
 | `dashboard/css/globals.css` | GG ⚠ | Estilos globais do dashboard: tokens de cor e tipografia, navegação, movimento de rotas e componentes compartilhados. |
 | `dashboard/dashboard.html` | P | Casca da PWA: manifest, fontes, estilos globais e o módulo do app (js/core/app.js). |
@@ -756,11 +760,11 @@ Revisão do curso (#531): agenda no servidor com teto de 30 dias no Fácil e ava
 | `supabase/migrations/` | 160 | Migrations SQL append-only, ordenadas por data no nome (`AAAAMMDDHHMMSS_assunto.sql`). Primeira: `00000000000000_baseline_schema.sql`. Última: `20261119170000_canonical_lexicon_private_contexts.sql`. Nunca edite uma migration já aplicada. |
 | `supabase/content/batches/` | 63 | Lotes editoriais dos cursos (palavras, frases, parágrafos, histórias). Validados por `npm run content:check`. |
 | `tests/*.test.mjs` | 212 | Testes unitários e de contrato (Node). Nome do arquivo = assunto testado. |
-| `tests/e2e/` | 17 | Playwright: carrega a extensão num Chromium real com páginas-fixture. |
+| `tests/e2e/` | 18 | Playwright: carrega a extensão num Chromium real com páginas-fixture. |
 | `tests/db/` | 16 | SQL e scripts que reproduzem as migrations num Postgres efêmero e testam RPCs/RLS. |
 | `tests/production/` | 1 | Verificação de isolamento entre contas no Supabase de produção (workflow agendado). |
 | `docs/*.md` | 6 | Documentação viva; histórico em `docs/history/`, produto em `docs/product/`. |
-| imagens e mídia | 37 | Ícones da extensão e do PWA, logo e vídeo de fixture dos testes. |
+| imagens e mídia | 38 | Ícones da extensão e do PWA, logo e vídeo de fixture dos testes. |
 
 <!-- mapa:fim -->
 

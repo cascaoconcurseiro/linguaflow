@@ -549,12 +549,12 @@ function handleKeydown(e) {
     suspendCurrentCard(exerciseApp);
     return;
   }
-  if ((e.code === 'KeyB' || e.key === '-') && currentCard) {
+  if ((e.code === 'KeyB' || e.key === '-') && !e.ctrlKey && !e.metaKey && !e.altKey && currentCard) {
     e.preventDefault();
     buryCard(exerciseApp);
     return;
   }
-  if (e.code === 'KeyR') {
+  if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault();
     playCurrentAudio();
     return;
@@ -767,8 +767,13 @@ function renderSessionComplete(app) {
 function renderWaitingScreen(app, nextAt) {
   const rootContainer = studyContainer;
   if (!rootContainer || !studyViewActive) return;
-  rootContainer.innerHTML = `
-    <div style="display:flex; height:100%; align-items:center; justify-content:center; background:var(--color-bg-alt);">
+  const studyLayout = rootContainer.querySelector('.study-layout');
+  if (studyLayout) studyLayout.style.display = 'none';
+  rootContainer.querySelector('#study-wait-overlay')?.remove();
+  const waitOverlay = document.createElement('div');
+  waitOverlay.id = 'study-wait-overlay';
+  waitOverlay.style.cssText = 'display:flex; height:100%; align-items:center; justify-content:center; background:var(--color-bg-alt);';
+  waitOverlay.innerHTML = `
       <div style="text-align:center; padding:60px; background:var(--color-surface); border-radius:var(--radius-lg); border:2px solid var(--color-border); max-width:500px;">
         <div class="study-empty-mark" aria-hidden="true">—</div>
         <h2 style="color:var(--color-text); font-size:26px; margin-bottom:8px;">Cards em aprendizado</h2>
@@ -776,8 +781,8 @@ function renderWaitingScreen(app, nextAt) {
         <div id="wait-countdown" style="font-size:40px; font-weight:900; color:var(--color-primary); margin-bottom:24px;">--:--</div>
         <button id="wait-end-btn" class="btn btn-primary" style="padding:12px 24px;">Encerrar por hoje</button>
       </div>
-    </div>
   `;
+  rootContainer.appendChild(waitOverlay);
   const tick = () => {
     const ms = Math.max(0, nextAt - Date.now());
     const m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000);
@@ -785,6 +790,8 @@ function renderWaitingScreen(app, nextAt) {
     if (el) el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     if (ms <= 0) {
       clearInterval(waitTimer); waitTimer = null;
+      waitOverlay.remove();
+      if (studyLayout) studyLayout.style.display = '';
       if (studyViewActive) loadNextCard(app);
     }
   };
@@ -793,6 +800,8 @@ function renderWaitingScreen(app, nextAt) {
   scheduleStudyTask(() => {
     document.getElementById('wait-end-btn')?.addEventListener('click', () => {
       if (waitTimer) { clearInterval(waitTimer); waitTimer = null; }
+      waitOverlay.remove();
+      if (studyLayout) studyLayout.style.display = '';
       renderSessionComplete(app);
     });
   }, 0);
@@ -1601,7 +1610,11 @@ async function revealCard(options = {}) {
     }
 
     enrichCard(word, context).then(async (data) => {
-      if (currentCard !== card || !data) return;
+      if (currentCard !== card) return;
+      if (!data) {
+        phonEl?.classList.add('hidden');
+        return;
+      }
 
       if (needsContextRepair && data.sentence_phon && isValidIpa(data.sentence_phon) && data.sentence_pt && !hasSourcePhraseLeak(context, data.sentence_pt)) {
         ctxEntry = { eng: context, pt: data.sentence_pt || '', phon: cleanIpa(data.sentence_phon), is_context: true, is_word: false };

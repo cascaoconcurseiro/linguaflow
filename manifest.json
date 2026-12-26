@@ -56,7 +56,8 @@
       "matches": ["<all_urls>"],
       "exclude_matches": [
         "*://linguaflow-web-tau.vercel.app/*",
-        "*://linguaflow.vercel.app/*"
+        "*://linguaflow.vercel.app/*",
+        "*://linguaeflow.vercel.app/*"
       ],
       "js": ["content/web-reader.js"],
       "run_at": "document_idle",

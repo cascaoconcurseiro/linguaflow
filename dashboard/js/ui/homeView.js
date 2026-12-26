@@ -988,6 +988,7 @@ function showLogStudyModal(db, app, sourceLang = 'en', onSaved) {
         }
     };
     document.addEventListener('keydown', onKeyDown);
+    app?.onLeaveView?.(close);
     modalOverlay.querySelector('#btn-close-modal').focus();
     modalOverlay.querySelector('#btn-close-modal').addEventListener('click', close);
     modalOverlay.addEventListener('click', (e) => {

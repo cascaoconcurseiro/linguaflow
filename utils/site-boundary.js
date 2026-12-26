@@ -4,6 +4,7 @@ export const OFFICIAL_SITE_URL = 'https://linguaflow-web-tau.vercel.app/';
 const EXACT_HOSTS = new Set([
   'linguaflow-web-tau.vercel.app',
   'linguaflow.vercel.app',
+  'linguaeflow.vercel.app',
 ]);
 
 export function isLinguaFlowHost(hostname = '') {
@@ -11,9 +12,8 @@ export function isLinguaFlowHost(hostname = '') {
   if (EXACT_HOSTS.has(host)) return true;
 
   // Vercel cria aliases de preview como
-  // linguaflow-<hash>-<team>.vercel.app. Desativar o Reader nesses aliases
-  // evita que a extensão interfira justamente durante a validação do app.
-  return host.startsWith('linguaflow-') && host.endsWith('.vercel.app');
+  // linguaflow-<hash>-<team>.vercel.app ou linguaeflow-<hash>.vercel.app.
+  return (host.startsWith('linguaflow-') || host.startsWith('linguaeflow-')) && host.endsWith('.vercel.app');
 }
 
 export function isLinguaFlowUrl(value) {

@@ -26,7 +26,7 @@ function corsHeadersFor(origin: string | null) {
   // cobrimos o caso), site na Vercel e dev local. Nunca '*'.
   const allowed = !!origin && (
     origin.startsWith("chrome-extension://") ||
-    /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.vercel\.app$/.test(origin) ||
+    /^https:\/\/(linguaeflow|linguaflow)(-[a-z0-9-]+)*\.vercel\.app$/.test(origin) ||
     origin === "http://localhost:3000" ||
     origin === "http://localhost:5173"
   );
@@ -195,7 +195,8 @@ Deno.serve(async (req) => {
           })),
         });
       } catch (e) {
-        return new Response(JSON.stringify({ error: `IA indisponível no momento (${(e as Error).message || "falha de rede"}). Tente de novo em instantes.` }), {
+        console.error("[deepseek-chat] anthropic_network_error", { message: (e as Error)?.message });
+        return new Response(JSON.stringify({ error: "IA temporariamente indisponível. Tente novamente em instantes." }), {
           status: 502, headers: cors,
         });
       }

@@ -859,6 +859,11 @@ export class SubtitleEngine {
     host.style.opacity = isVisible ? '1' : '0';
     host.style.transition = 'opacity 0.2s ease, visibility 0.2s';
     this.isActivated = isVisible;
+    if (this.platform === 'youtube' && typeof window !== 'undefined' && typeof window.postMessage === 'function') {
+      try {
+        window.postMessage({ type: 'LF_SET_ACTIVATED', active: isVisible }, window.location.origin);
+      } catch { /* silent */ }
+    }
     this._syncYouTubeNativeCaptions();
 
     // Sincroniza os switches visuais da interface (YouTube)

@@ -171,7 +171,7 @@ export class CaptureMethods {
       clearInterval(this._videoWaitInterval);
       this._videoWaitInterval = null;
 
-      if (this.platform === 'youtube' || this.platform === 'max') {
+      if (['youtube', 'max', 'netflix', 'disney', 'prime'].includes(this.platform)) {
         // INJEÇÃO CRÍTICA: Cria o DOM das legendas antes de iniciar o loop
         this._injectSubtitleUI()
           .then(() => {
@@ -191,16 +191,17 @@ export class CaptureMethods {
       // listeners clicked CC several times per play and could switch it off.
       if (this._boundVideoElement !== vid) {
         this._boundVideoElement = vid;
+        const signal = this._lifecycleController?.signal;
         vid.addEventListener('play', () => {
           this._injectYouTubeControls();
           this._syncNativeCCButton();
           this._wasPausedByHover = false;
-        });
+        }, signal ? { signal } : undefined);
         vid.addEventListener('seeking', () => {
           this.lastText = '';
           this._lastFoundIdx = -1; // Reset do índice otimizado
           this._lastAutoPausedEndTime = -1;
-        });
+        }, signal ? { signal } : undefined);
       }
 
       // Se a legenda nasceu no body (player ainda não existia), leva para dentro
@@ -507,8 +508,9 @@ export class CaptureMethods {
         lastSyncPulse = Date.now();
         lastVideoTime = v.currentTime;
 
-        // SINCRONIA ROBUSTA
-        let t = v.currentTime;
+        // SINCRONIA ROBUSTA (aplica antecipação e atraso configurados pelo usuário)
+        const syncOffset = (Number(this.translationAnticipation) || 0) - (Number(this.translationDelay) || 0);
+        let t = v.currentTime + syncOffset;
         const previousTime = playbackTime;
         playbackTime = t;
 
@@ -526,12 +528,18 @@ export class CaptureMethods {
 
         const cuesToSearch = this.xhrCues && this.xhrCues.length > 0 ? this.xhrCues : this.cues;
 
-        // Netflix / DOM Fallback
-        if (this.platform === 'netflix' && this.isActivated) {
-          const netflixContainer = document.querySelector('.player-timedtext');
-          if (netflixContainer) {
-            netflixContainer.style.opacity = '0'; // Oculta nativo
-            const text = netflixContainer.innerText.trim();
+        // Netflix / Disney+ / Prime Video — DOM Fallback
+        const domSelectors = {
+          netflix: '.player-timedtext',
+          disney: '.dss-subtitle-renderer-cue-window, .dss-subtitle-renderer-line',
+          prime: '.atvwebplayersdk-captions-text, .atvwebplayersdk-captions-overlay',
+        };
+        const domSelector = domSelectors[this.platform];
+        if (domSelector && this.isActivated) {
+          const domContainer = document.querySelector(domSelector);
+          if (domContainer) {
+            domContainer.style.opacity = '0'; // Oculta nativo
+            const text = (domContainer.innerText || domContainer.textContent || '').trim();
             if (text && text !== this.lastText) {
               this.lastText = text;
               this._onDomSubtitleUpdate(text, t);

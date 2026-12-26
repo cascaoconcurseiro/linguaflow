@@ -434,7 +434,7 @@ export async function renderFluencyCheck(container, app) {
       updateAnswersFromDom();
       if (FLUENCY_STEPS[stepIndex].id === 'listening' && answers.listening.replayCount === 0) { drawTask('Ouça a mensagem antes de responder.'); return; }
       if (!isStepComplete(FLUENCY_STEPS[stepIndex].id, answers)) {
-        drawTask('Conclua esta etapa ou use a opção disponível para continuar sem evidência.');
+        drawTask('Conclua esta etapa antes de avançar.');
         container.querySelector('.fluency-validation')?.focus();
         return;
       }

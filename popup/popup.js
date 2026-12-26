@@ -90,6 +90,7 @@ async function renderLoggedIn() {
   // Cards devidos
   const statsText = document.getElementById('stats-text');
   if (new URLSearchParams(window.location.search).get('login') === '1') {
+    document.querySelector('.study-card')?.classList.add('hidden');
     statsText.classList.remove('hidden');
     statsText.innerHTML = `
       <div style="margin: 8px 0 16px;">
@@ -131,8 +132,8 @@ async function renderLoggedIn() {
       lfDb.getWordsSavedToday?.().catch(() => null),
       lfDb.getUserStats?.().catch(() => null),
       typeof lfDb.getCardsDueCount === 'function'
-        ? lfDb.getCardsDueCount(0).catch(() => 0)
-        : (lfDb.getCardsDue?.(1000, false).then(cards => cards?.length || 0).catch(() => 0)),
+        ? lfDb.getCardsDueCount(0).catch(() => null)
+        : (lfDb.getCardsDue?.(1000, false).then(cards => cards?.length ?? null).catch(() => null)),
     ]);
 
     // Resumo do dia: números vivos (revisões e palavras salvas). O antigo "Listening" dependia do contador
@@ -145,15 +146,17 @@ async function renderLoggedIn() {
     // Streak
     const streakCountEl = document.getElementById('streak-count');
     if (streakCountEl) {
-      streakCountEl.textContent = userStats?.streak ?? 0;
+      streakCountEl.textContent = Number.isFinite(userStats?.streak) ? String(userStats.streak) : '—';
     }
 
     // Cards Devidos
     const dueCardsCountEl = document.getElementById('due-cards-count');
     const dueCardsTextEl = document.getElementById('due-cards-text');
-    if (dueCardsCountEl) dueCardsCountEl.textContent = dueCount;
+    if (dueCardsCountEl) dueCardsCountEl.textContent = Number.isFinite(dueCount) ? String(dueCount) : '—';
     if (dueCardsTextEl) {
-      if (dueCount > 0) {
+      if (dueCount === null) {
+        dueCardsTextEl.textContent = 'Não foi possível verificar revisões agora.';
+      } else if (dueCount > 0) {
         dueCardsTextEl.innerHTML = `Você tem <strong id="due-cards-count" style="color:var(--color-secondary);">${dueCount}</strong> ${dueCount === 1 ? 'frase para revisar' : 'frases para revisar'}`;
       } else {
         dueCardsTextEl.textContent = 'Nenhuma frase para revisar agora.';

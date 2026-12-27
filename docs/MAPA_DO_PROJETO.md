@@ -720,6 +720,7 @@ Revisão do curso (#531): agenda no servidor com teto de 30 dias no Fácil e ava
 | Arquivo | Porte | Para que serve |
 |---|---|---|
 | `supabase/rollback/audit_hardening_574.sql` | P | Rollback para 20261226200000_audit_hardening_574.sql Preserva dados existentes e restaura assinaturas/comportamento anteriores se necessário. |
+| `supabase/rollback/audit_hardening_578.sql` | P | Rollback para 20261227120000_audit_hardening_578.sql |
 | `supabase/rollback/course_audio_acceptance_503.sql` | P | Reverte somente a inclusão aprovada do áudio #503/#505; mantém aulas, níveis e progresso. |
 | `supabase/rollback/course_curriculum_528.sql` | P | Reversão operacional #528: executar numa transação; preserva colunas, conteúdo e histórico. |
 | `supabase/rollback/course_example_annotations_551.sql` | P | Rollback #551: remove só a coluna derivada; textos, anotações e progresso não são tocados. |
@@ -758,7 +759,7 @@ Revisão do curso (#531): agenda no servidor com teto de 30 dias no Fácil e ava
 
 | Grupo | Quantidade | Observação |
 |---|---|---|
-| `supabase/migrations/` | 161 | Migrations SQL append-only, ordenadas por data no nome (`AAAAMMDDHHMMSS_assunto.sql`). Primeira: `00000000000000_baseline_schema.sql`. Última: `20261226200000_audit_hardening_574.sql`. Nunca edite uma migration já aplicada. |
+| `supabase/migrations/` | 162 | Migrations SQL append-only, ordenadas por data no nome (`AAAAMMDDHHMMSS_assunto.sql`). Primeira: `00000000000000_baseline_schema.sql`. Última: `20261227120000_audit_hardening_578.sql`. Nunca edite uma migration já aplicada. |
 | `supabase/content/batches/` | 63 | Lotes editoriais dos cursos (palavras, frases, parágrafos, histórias). Validados por `npm run content:check`. |
 | `tests/*.test.mjs` | 213 | Testes unitários e de contrato (Node). Nome do arquivo = assunto testado. |
 | `tests/e2e/` | 18 | Playwright: carrega a extensão num Chromium real com páginas-fixture. |

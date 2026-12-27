@@ -26,7 +26,7 @@ function corsHeadersFor(origin: string | null) {
   // cobrimos o caso), site na Vercel e dev local. Nunca '*'.
   const allowed = !!origin && (
     origin.startsWith("chrome-extension://") ||
-    /^https:\/\/(linguaeflow|linguaflow)(-[a-z0-9-]+)*\.vercel\.app$/.test(origin) ||
+    /^https:\/\/(?:linguaeflow|linguaflow)(?:-[a-z0-9]+)*\.vercel\.app$/.test(origin) ||
     origin === "http://localhost:3000" ||
     origin === "http://localhost:5173"
   );

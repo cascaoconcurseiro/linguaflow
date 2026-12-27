@@ -15,7 +15,7 @@ const UPSTREAM_TIMEOUT_MS = 12_000;
 function corsHeadersFor(origin: string | null, contentType = "application/json") {
   const allowed = !!origin && (
     origin.startsWith("chrome-extension://") ||
-    /^https:\/\/(linguaeflow|linguaflow)(-[a-z0-9-]+)*\.vercel\.app$/.test(origin) ||
+    /^https:\/\/(?:linguaeflow|linguaflow)(?:-[a-z0-9]+)*\.vercel\.app$/.test(origin) ||
     origin === "http://localhost:3000" ||
     origin === "http://localhost:5173"
   );

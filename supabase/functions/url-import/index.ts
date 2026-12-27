@@ -299,13 +299,14 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    const { data: userData, error: userErr } = await admin.auth.getUser(token);
-    if (userErr || !userData?.user) {
+    const { data: claimsData, error: claimsErr } = await admin.auth.getClaims(token);
+    const claims = claimsData?.claims;
+    if (claimsErr || !claims?.sub || claims.role !== "authenticated") {
       return new Response(JSON.stringify({ error: "Sessão inválida ou expirada. Faça login novamente." }), {
         status: 401, headers: cors,
       });
     }
-    const userId = userData.user.id;
+    const userId = claims.sub;
 
     let body: Record<string, unknown>;
     try {

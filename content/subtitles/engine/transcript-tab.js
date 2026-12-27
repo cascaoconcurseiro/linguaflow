@@ -265,7 +265,12 @@ export class TranscriptTabMethods {
   _translateAllSidebarCues(cues) {
     const targetLang = this.targetLang;
     const sourceLang = this.sourceLang || 'auto';
-    const pending = cues.filter((cue) => cue?.text && (!cue.translatedText || cue._transLang !== targetLang));
+    const cueIndexMap = new Map();
+    cues.forEach((cue, idx) => cueIndexMap.set(cue, idx));
+    const currentIdx = Math.max(0, Number(this.currentCueIndex) || 0);
+    const pending = cues
+      .filter((cue) => cue?.text && (!cue.translatedText || cue._transLang !== targetLang))
+      .sort((a, b) => Math.abs((cueIndexMap.get(a) ?? 0) - currentIdx) - Math.abs((cueIndexMap.get(b) ?? 0) - currentIdx));
     if (!pending.length) return Promise.resolve([]);
     const navigation = this._navigationSnapshot();
     const key = `${navigation.epoch}:${targetLang}:${pending.length}:${pending[0]?.start}:${pending[pending.length - 1]?.end}`;
@@ -277,11 +282,11 @@ export class TranscriptTabMethods {
     const applyResult = (result, index) => {
       if (!this._isNavigationCurrent(navigation) || this.targetLang !== targetLang) return;
       const cue = pending[index];
-      if (!cue || !cues.includes(cue) || !result?.translation) return;
+      const cueIndex = cueIndexMap.get(cue);
+      if (!cue || cueIndex === undefined || !result?.translation) return;
       const cleanTrans = this._cleanSubtitleText ? this._cleanSubtitleText(result.translation) : result.translation;
       cue.translatedText = cleanTrans;
       cue._transLang = targetLang;
-      const cueIndex = cues.indexOf(cue);
       const item = document.querySelector(`.lf-subtitle-item[data-index="${cueIndex}"] .lf-translation-text`);
       if (item) item.textContent = cleanTrans;
       if (this._currentCue === cue && this.shadowContainer) {

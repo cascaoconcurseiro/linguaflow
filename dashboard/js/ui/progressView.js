@@ -94,22 +94,31 @@ export async function renderProgress(container, app) {
     </main>`;
 
   let s;
-  try {
-    s = await db.stats.getSystemStats(state.days);
-  } catch (err) {
-    if (disposed) return;
-    console.warn('[Progress] stats_load_failed', err?.kind || err?.message);
-    container.innerHTML = `
-      <main class="stats-page" aria-labelledby="progress-title">
-        <h1 id="progress-title" class="course-hub-title">Progresso</h1>
-        <div class="course-empty-state" role="alert">
-          <h2 class="course-empty-title">Não foi possível calcular suas estatísticas</h2>
-          <p class="course-empty-subtitle">Seus registros continuam seguros. Verifique a conexão e tente de novo.</p>
-          <button class="course-btn-primary-lg" type="button" data-action="retry">Tentar de novo</button>
-        </div>
-      </main>`;
-    container.querySelector('[data-action="retry"]').addEventListener('click', () => renderProgress(container, app));
-    return;
+  if (state._cachedData && state._cachedDays === state.days) {
+    s = state._cachedData;
+  } else {
+    try {
+      s = await db.stats.getSystemStats(state.days);
+      state._cachedData = s;
+      state._cachedDays = state.days;
+    } catch (err) {
+      if (disposed) return;
+      console.warn('[Progress] stats_load_failed', err?.kind || err?.message);
+      container.innerHTML = `
+        <main class="stats-page" aria-labelledby="progress-title">
+          <h1 id="progress-title" class="course-hub-title">Progresso</h1>
+          <div class="course-empty-state" role="alert">
+            <h2 class="course-empty-title">Não foi possível calcular suas estatísticas</h2>
+            <p class="course-empty-subtitle">Seus registros continuam seguros. Verifique a conexão e tente de novo.</p>
+            <button class="course-btn-primary-lg" type="button" data-action="retry">Tentar de novo</button>
+          </div>
+        </main>`;
+      container.querySelector('[data-action="retry"]').addEventListener('click', () => {
+        state._cachedData = null;
+        renderProgress(container, app);
+      });
+      return;
+    }
   }
   if (disposed) return;
 
@@ -232,13 +241,17 @@ export async function renderProgress(container, app) {
 
   container.querySelectorAll('[data-days]').forEach((b) => b.addEventListener('click', () => {
     state.days = Number(b.dataset.days);
+    state._cachedData = null;
     renderProgress(container, app);
   }));
   container.querySelectorAll('[data-metric]').forEach((b) => b.addEventListener('click', () => {
     state.metric = b.dataset.metric;
     renderProgress(container, app);
   }));
-  container.querySelector('[data-action="refresh"]')?.addEventListener('click', () => renderProgress(container, app));
+  container.querySelector('[data-action="refresh"]')?.addEventListener('click', () => {
+    state._cachedData = null;
+    renderProgress(container, app);
+  });
   container.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
     app.navigate?.(b.dataset.go, b.dataset.tab ? { tab: b.dataset.tab } : {});
   }));

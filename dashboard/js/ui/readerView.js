@@ -137,12 +137,14 @@ function normalizeText(row) {
 
 async function loadSyncedTexts() {
   const local = loadTexts();
-  const cloud = await lfDb.getReaderTexts();
+  const [cloud, userId] = await Promise.all([
+    lfDb.getReaderTexts(),
+    lfDb.getCurrentUserId(),
+  ]);
   if (!Array.isArray(cloud)) return local;
 
   // O cache anterior à sincronização é importado uma única vez por usuário.
   // A inserção ignora conflitos para nunca sobrescrever uma edição mais nova.
-  const userId = await lfDb.getCurrentUserId();
   const migrationMarker = userId ? `${READER_MIGRATION_KEY}:${userId}` : null;
   const needsMigration = migrationMarker && localStorage.getItem(migrationMarker) !== '1';
   if (needsMigration && local.length) {
@@ -273,9 +275,7 @@ export async function renderReader(container, app) {
   injectStyles();
   container.setAttribute('aria-busy', 'true');
   container.innerHTML = renderViewState({ kind: 'loading', title: 'Carregando seus textos…', message: 'Preparando sua leitura e o estado da memória.' });
-  const statusLoaded = await loadStatusSets();
-  container.setAttribute('aria-busy', 'false');
-
+  const statusPromise = loadStatusSets();
   let texts;
   try {
     texts = await loadSyncedTexts();
@@ -283,6 +283,8 @@ export async function renderReader(container, app) {
     console.warn('[Reader] Sincronização indisponível; usando cópia local.', error);
     texts = loadTexts();
   }
+  const statusLoaded = await statusPromise;
+  container.setAttribute('aria-busy', 'false');
   container.innerHTML = `
     <div style="padding:clamp(16px, 5vw, 40px); max-width:900px; margin:0 auto; padding-bottom:100px;">
       ${renderReadingHeader('reader')}

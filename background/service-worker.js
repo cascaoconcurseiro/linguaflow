@@ -810,10 +810,15 @@ async function enqueueFirstRecall(payload) {
 // acerto introduz com Bom, erro introduz com Errei (nao e lapso: cards novos
 // nao incrementam lapses). Card ja estudado => entrada obsoleta, descarta.
 let drainFirstRecallsPromise = null;
+let backfillDebounceTimer = null;
 async function drainFirstRecalls() {
   if (drainFirstRecallsPromise) return drainFirstRecallsPromise;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   drainFirstRecallsPromise = (async () => {
-    const queue = await readLocal(PENDING_FIRST_RECALL_KEY) || {};
+    const [queue, pendingSaves] = await Promise.all([
+      readLocal(PENDING_FIRST_RECALL_KEY).then((q) => q || {}),
+      readLocal(PENDING_WORD_SAVES_KEY).then((q) => q || {}),
+    ]);
     const updateQueueItem = async (id, updater) => {
       const latest = await readLocal(PENDING_FIRST_RECALL_KEY) || {};
       if (latest[id]) {
@@ -823,6 +828,8 @@ async function drainFirstRecalls() {
     };
 
     for (const [id, entry] of Object.entries(queue)) {
+      // Se a palavra-pai ainda está na fila de salvamento (ex.: offline), não consome tentativas.
+      if (pendingSaves[id] && !pendingSaves[id].failed) continue;
       try {
         const wordRow = await db.getWord(entry.word, entry.lang);
         if (!wordRow) {
@@ -847,10 +854,12 @@ async function drainFirstRecalls() {
         }
         await updateQueueItem(id, (q) => { delete q[id]; });
       } catch (error) {
-        await updateQueueItem(id, (q) => {
-          q[id].attempts = (q[id].attempts || 0) + 1;
-          if (q[id].attempts > 10) delete q[id];
-        });
+        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+          await updateQueueItem(id, (q) => {
+            q[id].attempts = (q[id].attempts || 0) + 1;
+            if (q[id].attempts > 10) delete q[id];
+          });
+        }
         console.warn('[FirstRecall] adiado:', entry.word, error?.message);
       }
     }
@@ -860,6 +869,7 @@ async function drainFirstRecalls() {
 
 async function syncPendingWordSaves() {
   if (wordSaveSyncPromise) return wordSaveSyncPromise;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   wordSaveSyncPromise = (async () => {
     const processedVersions = new Set();
     while (true) {
@@ -884,7 +894,11 @@ async function syncPendingWordSaves() {
           notifyDashboards(item.payload.word, { held: result.waitingReason === 'backlog' });
           updateBadge();
           refineSavedWord(result.id, item.payload.word, item.payload.category, item.payload.translation).catch(() => {});
-          setTimeout(backfillMissingSentences, 2000);
+          clearTimeout(backfillDebounceTimer);
+          backfillDebounceTimer = setTimeout(() => {
+            backfillDebounceTimer = null;
+            backfillMissingSentences();
+          }, 2000);
         } catch (error) {
           await withWordSaveQueueLock(async () => {
             const latest = await readLocal(PENDING_WORD_SAVES_KEY) || {};
@@ -917,24 +931,40 @@ async function generateStoryWithAI(genre, options = {}) {
   return generateStoryWithAIModule(genre, options, { db, getApiConfig, fetchWithRetry });
 }
 
+const NOTIFY_TAB_PATTERNS = [
+  'https://*.youtube.com/*',
+  'https://*.netflix.com/*',
+  'https://*.max.com/*',
+  'https://*.hbomax.com/*',
+  'https://*.disneyplus.com/*',
+  'https://*.primevideo.com/*',
+  'https://*.amazon.com/*',
+  'https://*.amazon.com.br/*',
+  'https://linguaeflow.vercel.app/*',
+  'https://linguaflow-web-tau.vercel.app/*',
+];
+
 function notifyDashboards(word, { held = false } = {}) {
   // held (#495): o freio de entrada segurou a palavra; a aba do vídeo avisa o aluno.
   const msg = { type: 'REFRESH_VOCAB', word: word || null, held };
   // Envia para o Dashboard/Popup (contexto de extensão)
   chrome.runtime.sendMessage(msg).catch(() => {});
 
-  // Envia para Content Scripts em todas as abas
-  chrome.tabs.query({}, (tabs) => {
-    tabs.forEach((tab) => {
+  // Envia apenas para abas relevantes (streaming e dashboard), evitando acordar abas alheias.
+  chrome.tabs.query({ url: NOTIFY_TAB_PATTERNS }, (tabs) => {
+    (tabs || []).forEach((tab) => {
       chrome.tabs.sendMessage(tab.id, msg).catch(() => {});
     });
   });
 }
 
 function updateBadge() {
-  db.getStats()
-    .then((stats) => {
-      const due = stats.dueCards || 0;
+  const countPromise = typeof db.getCardsDueCount === 'function'
+    ? db.getCardsDueCount()
+    : db.getStats().then((stats) => stats?.dueCards || 0);
+  countPromise
+    .then((dueCount) => {
+      const due = Number(dueCount) || 0;
       chrome.action.setBadgeText({ text: due > 0 ? String(due) : '' });
       chrome.action.setBadgeBackgroundColor({ color: '#EF4444' }); // Vermelho de alerta (Gamification)
       maybeNotifyDue(due);

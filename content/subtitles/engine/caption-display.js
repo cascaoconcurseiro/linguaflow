@@ -477,6 +477,7 @@ export class CaptionDisplayMethods {
     // Bloqueia renderização se o motor não estiver ativado ou não houver legenda
     if (!hasValidSubtitle || !this.isActivated) {
       origDiv.style.display = 'none';
+      this._renderedOrig = '';
       transDiv.style.display = 'none';
       if (wrap) wrap.style.display = 'none';
       return;
@@ -484,19 +485,22 @@ export class CaptionDisplayMethods {
 
     // (O _lastOrig e a visibilidade do transDiv serão atualizados na lógica do modo de exibição mais abaixo)
 
-    // Atalho F (#448): a tradução chega depois e redesenha a mesma fala; sem
-    // isso a palavra escolhida pelo teclado era destruída e o foco sumia.
-    const active = this.shadowContainer.activeElement;
-    const focusedWordIndex = active && origDiv.contains(active)
-      ? [...origDiv.querySelectorAll('.lf-word')].indexOf(active)
-      : -1;
+    // Só reconstrói os spans clicáveis quando o texto original realmente mudou:
+    // quando a tradução assíncrona chega para a mesma fala, preserva DOM e foco (#448).
+    if (this._renderedOrig !== orig || !origDiv.childNodes?.length) {
+      const active = this.shadowContainer.activeElement;
+      const focusedWordIndex = active && origDiv.contains(active)
+        ? [...origDiv.querySelectorAll('.lf-word')].indexOf(active)
+        : -1;
 
-    origDiv.innerHTML = '';
-    // Força recriação do nó clicável para garantir que ele pertença ao Shadow Root atual
-    origDiv.appendChild(this._makeClickable(orig));
-    if (focusedWordIndex >= 0) {
-      const words = origDiv.querySelectorAll('.lf-word');
-      (words[focusedWordIndex] || words[words.length - 1])?.focus();
+      origDiv.innerHTML = '';
+      // Força recriação do nó clicável para garantir que ele pertença ao Shadow Root atual
+      origDiv.appendChild(this._makeClickable(orig));
+      this._renderedOrig = orig;
+      if (focusedWordIndex >= 0) {
+        const words = origDiv.querySelectorAll('.lf-word');
+        (words[focusedWordIndex] || words[words.length - 1])?.focus();
+      }
     }
 
     // Modo Hardcore: blur na linha original até o usuário passar o mouse

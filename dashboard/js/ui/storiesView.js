@@ -706,6 +706,7 @@ export function renderStories(container, app, params = {}) {
     // Fonte da verdade: banco (sincroniza entre dispositivos); local = fallback
     historyList.setAttribute('aria-busy', 'true');
     historyList.innerHTML = renderViewState({ kind: 'loading', title: 'Carregando suas histórias…', message: 'Sincronizando o que você já criou.', compact: true });
+    const archivedPromise = readArchivedSet();
     let stories = [];
     let remoteFailed = false;
     try {
@@ -718,7 +719,7 @@ export function renderStories(container, app, params = {}) {
     if (stories.length === 0) {
       stories = await new Promise((resolve) => readStories(resolve));
     }
-    const archivedSet = await readArchivedSet();
+    const archivedSet = await archivedPromise;
     renderHistoryItems(stories, { remoteFailed, archivedSet });
     historyList.setAttribute('aria-busy', 'false');
   }

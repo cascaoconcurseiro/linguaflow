@@ -313,20 +313,12 @@ export class SidebarPanelMethods {
     document.addEventListener('keydown', closeWithEscape, { signal: panelAbort.signal });
     closeBtn.focus({ preventScroll: true });
 
-    // Highlight Inicial e Loop de Sincronia
+    // Highlight inicial (atualizações seguintes vêm de onSubtitle/seeked sem polling 500ms)
     this._updateSubtitlePanelHighlight(true);
     setTimeout(() => {
       list._userScrolling = false;
       this._updateSubtitlePanelHighlight(true);
     }, 320);
-
-    const panelSync = setInterval(() => {
-      if (!document.getElementById('lf-subtitle-panel')) {
-        clearInterval(panelSync);
-        return;
-      }
-      this._updateSubtitlePanelHighlight();
-    }, 500);
   }
 
   toggleSubtitlePanel() {
@@ -396,25 +388,35 @@ export class SidebarPanelMethods {
       }
     }
 
-    // Chamado a cada 500 ms e a cada fala: só mexe no DOM quando a fala ativa
-    // muda. O visual de .active/.is-looping vem do CSS do painel.
     if (!forceInstant && list._lastActiveIndex === this.currentCueIndex) return;
     list._lastActiveIndex = this.currentCueIndex;
 
-    const items = list.querySelectorAll('.lf-subtitle-item') || [];
-    let activeItem = null;
-    items.forEach((item) => {
-      const isActive = parseInt(item.dataset.index, 10) === this.currentCueIndex;
-      if (isActive) activeItem = item;
-      if (!!item.classList?.contains?.('active') === isActive) return;
-      if (isActive) {
-        item.classList?.add?.('active');
-        item.setAttribute?.('aria-current', 'true');
-      } else {
-        item.classList?.remove?.('active');
-        item.removeAttribute?.('aria-current');
-      }
-    });
+    const prevActive = list._activePanelItem;
+    if (prevActive && parseInt(prevActive.dataset?.index, 10) !== this.currentCueIndex) {
+      prevActive.classList?.remove?.('active');
+      prevActive.removeAttribute?.('aria-current');
+      list._activePanelItem = null;
+    }
+
+    let activeItem = typeof list.querySelector === 'function'
+      ? list.querySelector(`.lf-subtitle-item[data-index="${this.currentCueIndex}"]`)
+      : null;
+    if (!activeItem && typeof list.querySelectorAll === 'function') {
+      const items = list.querySelectorAll('.lf-subtitle-item') || [];
+      items.forEach((item) => {
+        const isActive = parseInt(item.dataset.index, 10) === this.currentCueIndex;
+        if (isActive) activeItem = item;
+        else if (item.classList?.contains?.('active')) {
+          item.classList?.remove?.('active');
+          item.removeAttribute?.('aria-current');
+        }
+      });
+    }
+    if (activeItem) {
+      activeItem.classList?.add?.('active');
+      activeItem.setAttribute?.('aria-current', 'true');
+      list._activePanelItem = activeItem;
+    }
 
     if (activeItem && autoScroll && (!list._userScrolling || forceInstant)) {
       this._scrollSubtitleItemIntoView(list, activeItem, forceInstant);

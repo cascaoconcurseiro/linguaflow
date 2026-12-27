@@ -631,7 +631,7 @@ Revisão do curso (#531): agenda no servidor com teto de 30 dias no Fácil e ava
 | `dashboard/css/globals.css` | GG ⚠ | Estilos globais do dashboard: tokens de cor e tipografia, navegação, movimento de rotas e componentes compartilhados. |
 | `dashboard/dashboard.html` | P | Casca da PWA: manifest, fontes, estilos globais e o módulo do app (js/core/app.js). |
 | `dashboard/manifest.webmanifest` | P | Manifest da PWA do dashboard (nome, ícones, cores, escopo). |
-| `dashboard/sw.js` | P | Service Worker do Web App (Vercel) — estudo offline Estratégias: app shell pré-cacheado; network-first para código; navegação network-first com fallback pro shell; Sup… |
+| `dashboard/sw.js` | M | Service Worker do Web App (Vercel) — estudo offline Estratégias: app shell pré-cacheado; network-first para código; navegação network-first com fallback pro shell; Sup… |
 
 ### Código compartilhado (`utils/`) — usado pela extensão e pelo dashboard
 

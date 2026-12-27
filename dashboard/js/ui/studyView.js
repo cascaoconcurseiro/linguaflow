@@ -156,10 +156,11 @@ export async function renderStudy(container, app, params = {}) {
   if (!studyViewActive || viewGeneration !== studyViewGeneration) return;
   gradeBusy = false;
   try {
-    const [settingsMap, cefrNow, srs] = await Promise.all([
+    const [settingsMap, cefrNow, srs, todayCounts] = await Promise.all([
       lfDb.getSettings(['lf_reverse_cards', 'lf_varied_exercises', 'lf_audio_auto_front', 'lf_audio_auto_back', 'lf_card_flip_mode']).catch(() => ({})),
       getCefrLevel().catch(() => null),
       lfDb.getSRSSettings(),
+      weakOnly ? Promise.resolve(null) : lfDb.getTodayCounts(),
     ]);
     const reverseRaw = settingsMap?.lf_reverse_cards ?? null;
     const variedRaw = settingsMap?.lf_varied_exercises ?? null;
@@ -184,7 +185,7 @@ export async function renderStudy(container, app, params = {}) {
         reviewOrder: srs?.reviewOrder,
       });
     } else {
-      const counts = await lfDb.getTodayCounts();
+      const counts = todayCounts || await lfDb.getTodayCounts();
       // LIMITES DIÁRIOS REAIS (paridade Anki): "novas cartas/dia" corta os cards
       // novos além da cota; "revisões máx/dia" limita o tamanho da sessão.
       const newAllowed = Math.max(0, (srs?.newPerDay ?? 20) - counts.newIntroducedToday);

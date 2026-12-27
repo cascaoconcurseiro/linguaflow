@@ -1,7 +1,22 @@
 project_id = "linguaflow"
 
+[functions.deepseek-chat]
+verify_jwt = true
+
 [functions.fluency-assessment]
 verify_jwt = true
+
+[functions.url-import]
+verify_jwt = true
+
+[functions.tts]
+verify_jwt = false
+
+[functions.push-reminder]
+verify_jwt = false
+
+[functions.email-reengagement]
+verify_jwt = false
 
 [auth]
 additional_redirect_urls = []

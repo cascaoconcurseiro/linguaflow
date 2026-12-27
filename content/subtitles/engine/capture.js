@@ -220,55 +220,7 @@ export class CaptureMethods {
       // A injeção do hook agora é feita pelo injector.js
       this._fetchYoutubeSubtitles(); // Tenta carregar do cache imediatamente
     }
-    // V5: Inicia o sync loop para todas as plataformas (exceto YouTube/Max que usam o novo motor)
-    if (this.platform !== 'youtube' && this.platform !== 'max') {
-      this._ready = true;
-      this._syncLoop = (now, metadata) => {
-        const v = this.videoElement || document.querySelector('video');
-        const t =
-          (metadata ? metadata.mediaTime : v ? v.currentTime : 0) +
-          (this.translationAnticipation || 0);
-        // Loop legado unificado com o motor de elite
-        const cuesToSearch = this.xhrCues && this.xhrCues.length > 0 ? this.xhrCues : this.cues;
-        const idx = findActiveCueIndex(cuesToSearch, t);
-        const cue = idx !== -1 ? cuesToSearch[idx] : null;
-
-        if (cue && cue !== this._currentCue) {
-          this.lastText = cue.text;
-          this.onSubtitle(cue);
-        } else if (!cue && (this.lastText !== '' || this._currentCue)) {
-          this._currentCue = null;
-          this.lastText = '';
-          this.renderDual('', '');
-        }
-
-        if (this._ready) {
-          if (v && v.requestVideoFrameCallback) {
-            this._syncTimer = v.requestVideoFrameCallback(this._syncLoop);
-            this._syncTimerKind = 'rvfc';
-            this._syncTimerVideo = v;
-          } else {
-            this._syncTimer = requestAnimationFrame(this._syncLoop);
-            this._syncTimerKind = 'raf';
-            this._syncTimerVideo = null;
-          }
-        }
-      };
-
-      const v = this.videoElement || document.querySelector('video');
-      if (v && v.requestVideoFrameCallback) {
-        this._syncTimer = v.requestVideoFrameCallback(this._syncLoop);
-        this._syncTimerKind = 'rvfc';
-        this._syncTimerVideo = v;
-      } else {
-        this._syncTimer = requestAnimationFrame(this._syncLoop);
-        this._syncTimerKind = 'raf';
-        this._syncTimerVideo = null;
-      }
-      console.debug('[LinguaFlow] Sync loop legado iniciado com precisão de frame');
-    } else {
-      console.debug('[LinguaFlow] Utilizando novo motor de sincronização');
-    }
+    console.debug('[LinguaFlow] Utilizando motor unificado de sincronização');
   }
 
   // A injeção do youtube-hook.js agora é feita pelo injector.js em document_start
@@ -551,7 +503,7 @@ export class CaptureMethods {
             }
             this._hiddenDomCaptions = domContainer;
             domContainer.style.opacity = '0'; // Oculta nativo
-            const text = (domContainer.innerText || domContainer.textContent || '').trim();
+            const text = (domContainer.textContent || '').trim();
             if (text && text !== this.lastText) {
               this.lastText = text;
               this._onDomSubtitleUpdate(text, t);
@@ -851,7 +803,10 @@ export class CaptureMethods {
 
   _syncYouTubeNativeCaptions() {
     if (this.platform !== 'youtube') return;
-    const nativeWindow = document.querySelector('.ytp-caption-window-container');
+    const nativeWindow = this._ytCaptionContainer?.isConnected
+      ? this._ytCaptionContainer
+      : document.querySelector('.ytp-caption-window-container');
+    this._ytCaptionContainer = nativeWindow || null;
     if (this._hiddenYouTubeCaptions && this._hiddenYouTubeCaptions !== nativeWindow) {
       this._hiddenYouTubeCaptions.style.display = '';
       this._hiddenYouTubeCaptions = null;

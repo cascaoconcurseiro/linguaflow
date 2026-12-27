@@ -65,6 +65,7 @@ Deno.serve(async (req) => {
   const { data: candidates, error: candidateError } = await admin.rpc("get_push_candidates");
   if (candidateError) return json({ error: "candidate_query_failed" }, 500);
 
+  const BATCH_SIZE = 5;
   let sent = 0, removed = 0, failed = 0;
   for (const candidate of candidates || []) {
     if (!candidate.due_count && !candidate.at_risk) continue;
@@ -75,53 +76,57 @@ Deno.serve(async (req) => {
     const body = candidate.at_risk
       ? "Sua ofensiva está em risco — uma revisão hoje já ajuda a mantê-la."
       : `Você tem ${candidate.due_count} ${candidate.due_count === 1 ? "revisão pendente" : "revisões pendentes"}.`;
-    for (const subscription of subscriptions || []) {
-      // Throttle POR assinatura (20h): usuário com 2 devices não leva dobrado
-      if (subscription.last_notified_at &&
-          Date.now() - new Date(subscription.last_notified_at).getTime() < 20 * 60 * 60 * 1000) {
-        continue;
-      }
-      if (!isValidPushEndpoint(subscription.endpoint)) {
-        console.warn("push_invalid_endpoint_skipped", { subscriptionId: subscription.id });
-        failed++;
-        continue;
-      }
-      const claimToken = crypto.randomUUID();
-      const { data: claim, error: claimError } = await admin.rpc("claim_push_subscription", {
-        p_subscription_id: subscription.id,
-        p_claim_token: claimToken,
-      });
-      if (claimError || claim?.claimed !== true) continue;
-      try {
-        await webpush.sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify({
-          title: candidate.at_risk ? "Não deixe sua ofensiva esfriar" : "Hora de revisar no LinguaFlow",
-          body, tag: "linguaflow-daily-reminder", url: "/study",
-        }), { TTL: 60 * 60, timeout: 10_000 });
-        const { data: finished, error: finishError } = await admin.rpc("finish_push_subscription_claim", {
+    const subs = subscriptions || [];
+    for (let i = 0; i < subs.length; i += BATCH_SIZE) {
+      await Promise.allSettled(subs.slice(i, i + BATCH_SIZE).map(async (subscription: any) => {
+        // Throttle POR assinatura (20h): usuário com 2 devices não leva dobrado
+        if (subscription.last_notified_at &&
+            Date.now() - new Date(subscription.last_notified_at).getTime() < 20 * 60 * 60 * 1000) {
+          return;
+        }
+        if (!isValidPushEndpoint(subscription.endpoint)) {
+          console.warn("push_invalid_endpoint_skipped", { subscriptionId: subscription.id });
+          failed++;
+          return;
+        }
+        const claimToken = crypto.randomUUID();
+        const { data: claim, error: claimError } = await admin.rpc("claim_push_subscription", {
           p_subscription_id: subscription.id,
           p_claim_token: claimToken,
-          p_delivered: true,
         });
-        if (finishError || finished !== true) {
-          console.error("push_claim_finish_failed", { subscriptionId: subscription.id });
-        }
-        sent++;
-      } catch (error) {
-        const statusCode = Number((error as { statusCode?: number })?.statusCode || 0);
-        if (statusCode === 404 || statusCode === 410) {
-          await admin.from("push_subscriptions").delete().eq("id", subscription.id);
-          removed++;
-        } else {
-          await admin.rpc("finish_push_subscription_claim", {
+        if (claimError || claim?.claimed !== true) return;
+        try {
+          await webpush.sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify({
+            title: candidate.at_risk ? "Não deixe sua ofensiva esfriar" : "Hora de revisar no LinguaFlow",
+            body, tag: "linguaflow-daily-reminder", url: "/study",
+          }), { TTL: 60 * 60, timeout: 10_000 });
+          const { data: finished, error: finishError } = await admin.rpc("finish_push_subscription_claim", {
             p_subscription_id: subscription.id,
             p_claim_token: claimToken,
-            p_delivered: false,
+            p_delivered: true,
           });
-          console.error("push_send_failed", { statusCode, subscriptionId: subscription.id });
-          failed++;
+          if (finishError || finished !== true) {
+            console.error("push_claim_finish_failed", { subscriptionId: subscription.id });
+          }
+          sent++;
+        } catch (error) {
+          const statusCode = Number((error as { statusCode?: number })?.statusCode || 0);
+          if (statusCode === 404 || statusCode === 410) {
+            await admin.from("push_subscriptions").delete().eq("id", subscription.id);
+            removed++;
+          } else {
+            await admin.rpc("finish_push_subscription_claim", {
+              p_subscription_id: subscription.id,
+              p_claim_token: claimToken,
+              p_delivered: false,
+            });
+            console.error("push_send_failed", { statusCode, subscriptionId: subscription.id });
+            failed++;
+          }
         }
-      }
+      }));
     }
   }
+  console.info("push_reminder_summary", { sent, removed, failed });
   return json({ ok: true, sent, removed, failed });
 });

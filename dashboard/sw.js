@@ -75,16 +75,21 @@ self.addEventListener('fetch', (event) => {
   // offline: a última versão confirmada continua disponível.
   if (req.destination === 'script' || req.destination === 'style'
       || url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
+    const normalizedPath = url.pathname.replace(
+      /^\/(study|courses|course-practice|library|progress|stories|settings|fluency-check|reader|stats|leagues|admin)(?=\/(css|js|icons)\/)/,
+      '',
+    );
+    const cacheKey = normalizedPath !== url.pathname ? `${normalizedPath}${url.search}` : req;
     event.respondWith(
       fetch(req)
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+            caches.open(CACHE_NAME).then((c) => c.put(cacheKey, copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match(req))
+        .catch(() => caches.match(req).then((hit) => hit || caches.match(cacheKey)))
     );
     return;
   }

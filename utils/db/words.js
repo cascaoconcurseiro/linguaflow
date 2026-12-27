@@ -79,20 +79,26 @@ export class WordsMethods {
       }
     }
 
-    // A7 do backlog: TETO DO COFRE. Limite de novos/dia controla a
-    // velocidade da dívida; o teto controla o TAMANHO. Cofre cheio: salvar
-    // continua funcionando, mas a palavra nova entra SUSPENSA (tag
-    // lf:espera) e não gera revisão até o aluno abrir vaga aposentando uma
-    // dominada — salvar vira escolha, não reflexo. lf_vault_cap=0 desliga.
+    // A7 do backlog (teto do cofre) + #495 (freio de entrada): busca as duas
+    // configurações e a lista de cards no máximo 1 vez por salvamento.
     let waitingForSlot = false;
+    let waitingReason = null;
     if (isNewCard) {
       try {
-        const capRaw = await this.getSetting('lf_vault_cap');
+        const intakeSettings = typeof this.getSettings === 'function'
+          ? await this.getSettings(['lf_vault_cap', 'lf_intake_pause_due'])
+          : {
+              lf_vault_cap: await this.getSetting('lf_vault_cap'),
+              lf_intake_pause_due: await this.getSetting('lf_intake_pause_due'),
+            };
+        const capRaw = intakeSettings?.lf_vault_cap;
         const cap = capRaw === null || capRaw === undefined || capRaw === ''
           ? 300 : Math.max(0, Number(capRaw) || 0);
+        const threshold = resolveIntakePauseDue(intakeSettings?.lf_intake_pause_due);
+        const cards = (cap > 0 || threshold > 0) ? (await this.getAllCards() || []) : [];
+
         if (cap > 0) {
-          const cards = await this.getAllCards();
-          const active = (cards || []).filter(c => !c.suspended).length;
+          const active = cards.filter(c => !c.suspended).length;
           if (active > cap) { // o card recém-criado já conta no total
             const created = await this.getCardByWordId(savedWord.id);
             if (created && !created.suspended) {
@@ -102,21 +108,13 @@ export class WordsMethods {
                 await this.addTagsToWord(savedWord.id, [...tags, 'lf:espera']).catch(() => {});
               }
               waitingForSlot = true;
+              waitingReason = 'cap';
             }
           }
         }
-      } catch { /* o teto nunca pode bloquear o save */ }
-    }
 
-    // Freio de entrada (#495): com muitas revisões vencidas, a palavra nova espera
-    // (card suspenso + tag lf:espera-fila) e volta sozinha quando a fila baixar —
-    // ver dashboard/js/core/intakeRelease.js. lf_intake_pause_due=0 desliga.
-    let waitingReason = waitingForSlot ? 'cap' : null;
-    if (isNewCard && !waitingForSlot) {
-      try {
-        const threshold = resolveIntakePauseDue(await this.getSetting('lf_intake_pause_due'));
-        if (threshold > 0) {
-          const overdue = countOverdueReviews(await this.getAllCards());
+        if (!waitingForSlot && threshold > 0) {
+          const overdue = countOverdueReviews(cards);
           if (shouldHoldNewWord({ overdue, threshold })) {
             const created = await this.getCardByWordId(savedWord.id);
             if (created && !created.suspended) {
@@ -131,7 +129,7 @@ export class WordsMethods {
             }
           }
         }
-      } catch { /* o freio nunca pode bloquear o save */ }
+      } catch { /* teto/freio nunca podem bloquear o save */ }
     }
 
     return { ok: true, id: savedWord.id, isNew: isNewCard, waitingForSlot, waitingReason };

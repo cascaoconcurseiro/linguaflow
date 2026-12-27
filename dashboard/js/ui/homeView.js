@@ -202,18 +202,29 @@ export async function renderHome(container, app) {
     const storiesPromise = typeof db?.getStories === 'function'
       ? db.getStories(50).catch(() => [])
       : Promise.resolve([]);
-    const archivePromise = db?.getSetting?.('lf_archived_stories').catch(() => undefined);
     const coursePromise = loadCourseStripModel(db);
-    const vaultCapPromise = typeof db?.getSetting === 'function'
-      ? db.getSetting('lf_vault_cap').catch(() => null)
-      : Promise.resolve(null);
+    // Batch de configurações da Home em uma única chamada REST (reduz 5 queries para 1).
+    const settingsBatchPromise = typeof db?.getSettings === 'function'
+      ? db.getSettings(['lf_archived_stories', 'lf_vault_cap', ONBOARDING_KEY, TODAY_PLAN_KEY, 'sourceLang']).catch(() => ({}))
+      : Promise.all([
+          db?.getSetting?.('lf_archived_stories').catch(() => undefined),
+          db?.getSetting?.('lf_vault_cap').catch(() => null),
+          db?.getSetting?.(ONBOARDING_KEY).catch(() => null),
+          db?.getSetting?.(TODAY_PLAN_KEY).catch(() => null),
+          db?.getSetting?.('sourceLang').catch(() => 'en'),
+        ]).then(([lf_archived_stories, lf_vault_cap, onboardingVal, todayPlanVal, sourceLangVal]) => ({
+          lf_archived_stories,
+          lf_vault_cap,
+          [ONBOARDING_KEY]: onboardingVal,
+          [TODAY_PLAN_KEY]: todayPlanVal,
+          sourceLang: sourceLangVal,
+        }));
 
     // O freio de entrada segura palavras novas; elas voltam aqui quando a fila baixa.
     // Roda com o plano ligado ou não: desligar só o plano nunca pode deixar palavras presas.
     const releasePromise = releaseHeldWords(db);
-    const [statsResult, onboardingResult, fluencyStateResult, todayPlanSettingResult] = await Promise.allSettled([
-        db.getStats(), db.getSetting(ONBOARDING_KEY), loadFluencyHomeState(db),
-        typeof db?.getSetting === 'function' ? db.getSetting(TODAY_PLAN_KEY) : Promise.resolve(null),
+    const [statsResult, settingsBatchResult, fluencyStateResult] = await Promise.allSettled([
+        db.getStats(), settingsBatchPromise, loadFluencyHomeState(db),
     ]);
     if (myGen !== _homeRenderGen || app?.renderSignal?.aborted) return;
     container.removeAttribute('aria-busy');
@@ -221,6 +232,11 @@ export async function renderHome(container, app) {
         renderHomeLoadError(container, app);
         return;
     }
+    const settingsBatch = settingsBatchResult.status === 'fulfilled' && settingsBatchResult.value ? settingsBatchResult.value : {};
+    const onboardingResult = { status: 'fulfilled', value: settingsBatch[ONBOARDING_KEY] ?? null };
+    const todayPlanSettingResult = { status: 'fulfilled', value: settingsBatch[TODAY_PLAN_KEY] ?? null };
+    const archivePromise = Promise.resolve(settingsBatch.lf_archived_stories);
+    const vaultCapPromise = Promise.resolve(settingsBatch.lf_vault_cap ?? null);
     const stats = statsResult.value;
     // getStats já consulta user_stats para streak/XP. Reusar evita uma chamada
     // REST duplicada no primeiro carregamento do painel.
@@ -267,20 +283,18 @@ export async function renderHome(container, app) {
         // 100% redundante. Achado da auditoria de performance do painel:
         // "Início" fazia 5 buscas na 2ª leva, 2 delas repetindo dados que a
         // 1ª leva já tinha. Agora reaproveita — zero rede a mais aqui.
-        const [allWords, allCards, knownWords, stories, capRaw, sourceLangVal, studyStatsVal] = await Promise.all([
+        const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+        const [allWords, allCards, knownWords, stories, capRaw, studyStatsVal, coursePracticedVal] = await Promise.all([
             db ? db.getAllWords() : [],
             db ? db.getAllCards() : [],
             knownWordsPromise,
             storiesPromise,
             vaultCapPromise,
-            db?.getSetting ? db.getSetting('sourceLang').catch(() => 'en') : 'en',
-            db?.getStudyStats ? db.getStudyStats('en').catch(() => null) : null,
+            db?.getStudyStats ? db.getStudyStats(settingsBatch.sourceLang || 'en').catch(() => null) : null,
+            db?.courses?.hasPracticeSince ? db.courses.hasPracticeSince(dayStart.toISOString()).catch(() => false) : false,
         ]);
-        sourceLang = sourceLangVal || 'en';
+        sourceLang = settingsBatch.sourceLang || 'en';
         studyStats = studyStatsVal;
-        if (sourceLang !== 'en' && db?.getStudyStats) {
-            studyStats = await db.getStudyStats(sourceLang).catch(() => null);
-        }
         currentFlag = sourceLang.toUpperCase();
         const log30 = stats.reviewLog || [];
         const activityDate = (row) => row?.ts ? localDateKey(row.ts) : row?.date;
@@ -289,8 +303,7 @@ export async function renderHome(container, app) {
         reviewsToday = logToday.length;
         // Prática de curso também é estudo do dia: sem isso o aviso de ofensiva
         // aparecia para quem acabara de concluir aulas (#540).
-        const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
-        try { coursePracticedToday = Boolean(await db?.courses?.hasPracticeSince?.(dayStart.toISOString())); } catch { /* sem o sinal do curso, vale só o Cofre */ }
+        coursePracticedToday = Boolean(coursePracticedVal);
         storiesCount = (stories || []).length;
         if (storiesCount) {
             try {

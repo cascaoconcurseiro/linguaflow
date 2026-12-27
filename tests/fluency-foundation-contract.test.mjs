@@ -55,7 +55,7 @@ assert.match(db, /rpc\/record_learning_task_attempt/);
 assert.match(db, /async getLatestLearningTaskAttempt\(/);
 assert.match(db, /learning_task_attempts\?select=/);
 
-assert.match(app, /import \{ renderFluencyCheck \} from '\.\.\/ui\/fluencyCheckView\.js'/);
+assert.match(app, /(?:import \{ renderFluencyCheck \} from|import\()\s*'\.\.\/ui\/fluencyCheckView\.js'/);
 assert.match(app, /'fluency-check': renderFluencyCheck/);
 assert.match(app, /const progressRoutes = new Set\(\[[^\]]*'fluency-check'/);
 // Progresso virou só estatísticas (decisão de 2026-09-27); o Check de

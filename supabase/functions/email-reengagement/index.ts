@@ -64,46 +64,51 @@ Deno.serve(async (req) => {
   const { data: candidates, error: candidateError } = await admin.rpc("get_email_candidates");
   if (candidateError) return json({ error: "candidate_query_failed" }, 500);
 
+  const eligible = (candidates || []).filter((c: any) => c.due_count || c.at_risk);
+  const BATCH_SIZE = 5;
   let sent = 0, failed = 0;
-  for (const candidate of candidates || []) {
-    if (!candidate.due_count && !candidate.at_risk) continue; // nada relevante pra contar essa semana
-    const claimToken = crypto.randomUUID();
-    const { data: claim, error: claimError } = await admin.rpc("claim_email_candidate", {
-      p_user_id: candidate.user_id,
-      p_claim_token: claimToken,
-    });
-    if (claimError || claim?.claimed !== true) continue;
-    const { subject, html } = emailBody(candidate);
-    try {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        signal: AbortSignal.timeout(15_000),
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          "Content-Type": "application/json",
-          "Idempotency-Key": `linguaflow-reengagement-${claim.delivery_key}`,
-        },
-        body: JSON.stringify({ from, to: candidate.email, subject, html }),
-      });
-      if (!res.ok) throw new Error(`resend_status_${res.status}`);
-      const { data: finished, error: finishError } = await admin.rpc("finish_email_candidate_claim", {
+  for (let i = 0; i < eligible.length; i += BATCH_SIZE) {
+    const batch = eligible.slice(i, i + BATCH_SIZE);
+    await Promise.allSettled(batch.map(async (candidate: any) => {
+      const claimToken = crypto.randomUUID();
+      const { data: claim, error: claimError } = await admin.rpc("claim_email_candidate", {
         p_user_id: candidate.user_id,
         p_claim_token: claimToken,
-        p_delivered: true,
       });
-      if (finishError || finished !== true) {
-        console.error("email_claim_finish_failed", { userId: candidate.user_id });
+      if (claimError || claim?.claimed !== true) return;
+      const { subject, html } = emailBody(candidate);
+      try {
+        const res = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          signal: AbortSignal.timeout(15_000),
+          headers: {
+            Authorization: `Bearer ${resendKey}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": `linguaflow-reengagement-${claim.delivery_key}`,
+          },
+          body: JSON.stringify({ from, to: candidate.email, subject, html }),
+        });
+        if (!res.ok) throw new Error(`resend_status_${res.status}`);
+        const { data: finished, error: finishError } = await admin.rpc("finish_email_candidate_claim", {
+          p_user_id: candidate.user_id,
+          p_claim_token: claimToken,
+          p_delivered: true,
+        });
+        if (finishError || finished !== true) {
+          console.error("email_claim_finish_failed", { userId: candidate.user_id });
+        }
+        sent++;
+      } catch (error) {
+        await admin.rpc("finish_email_candidate_claim", {
+          p_user_id: candidate.user_id,
+          p_claim_token: claimToken,
+          p_delivered: false,
+        });
+        console.error("email_send_failed", { userId: candidate.user_id, errorName: (error as Error)?.name || "Error" });
+        failed++;
       }
-      sent++;
-    } catch (error) {
-      await admin.rpc("finish_email_candidate_claim", {
-        p_user_id: candidate.user_id,
-        p_claim_token: claimToken,
-        p_delivered: false,
-      });
-      console.error("email_send_failed", { userId: candidate.user_id, error: String(error) });
-      failed++;
-    }
+    }));
   }
+  console.info("email_reengagement_summary", { sent, failed });
   return json({ ok: true, sent, failed });
 });

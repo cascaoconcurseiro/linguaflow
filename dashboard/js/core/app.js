@@ -1,10 +1,11 @@
 // dashboard/js/core/app.js — Núcleo do dashboard: roteador com renderização protegida contra tela antiga, sessão, tema, atualização da PWA e avisos.
 import { renderHome } from '../ui/homeView.js';
-import { renderFluencyCheck } from '../ui/fluencyCheckView.js';
 import { bindViewStateAction, renderViewState } from '../ui/viewState.js';
 import { db } from '../../../utils/db.js';
 import { configureObservability, observe, observeError, startSpan } from '../../../utils/observability.js';
 import { courseHashFor, parseRouteHash } from './routeHash.js';
+
+const renderFluencyCheck = (...args) => import('../ui/fluencyCheckView.js').then((m) => m.renderFluencyCheck(...args));
 
 const renderLibrary = (...args) => import('../ui/libraryView.js').then((m) => m.renderLibrary(...args));
 const renderStudy = (...args) => import(`../ui/studyView.js?v=${CLIENT_BUILD}`).then((m) => m.renderStudy(...args));
@@ -145,7 +146,13 @@ class App {
   }
 
   reportUnexpectedError(source, error) {
-    const name = error?.name || 'Error';
+    const baseName = error?.name || 'Error';
+    const shortMsg = String(error?.message || '')
+      .replace(/https?:\/\/\S+/gi, '')
+      .replace(/[^a-zA-Z0-9_.:/ -]/g, '')
+      .trim()
+      .slice(0, 60);
+    const name = shortMsg ? `${baseName}:${shortMsg}` : baseName;
     const key = `${source}:${name}:${this.currentRoute}`;
     if (this._reportedErrors.has(key)) return;
     this._reportedErrors.add(key);
@@ -249,6 +256,14 @@ class App {
       this._clearClientSessionState();
       this.setAuthenticated(false);
       this.navigate('login');
+    });
+
+    // Feedback explícito de rede no PWA
+    window.addEventListener('offline', () => {
+      this.showToast?.('Você está sem conexão. Algumas ações aguardam internet.', 'error');
+    });
+    window.addEventListener('online', () => {
+      this.showToast?.('Conexão restaurada.', 'success');
     });
 
     // Escuta mensagens do service worker (palavra salva no player / sessão expirada)

@@ -96,7 +96,7 @@ if (Array.isArray(manifest.web_accessible_resources)) {
 for (const relative of filesToCopy) {
   if (!relative.endsWith('.js')) continue;
   const source = fs.readFileSync(path.join(root, relative), 'utf8');
-  for (const match of source.matchAll(/(?:\bimport\s+(?:[^'";]+\s+from\s+)?|\bimport\s*\()\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
+  for (const match of source.matchAll(/(?:\b(?:import|export)\s+(?:[^'";]+\s+from\s+)?|\bimport\s*\()\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
     const dependency = path.posix.normalize(path.posix.join(path.posix.dirname(relative), match[1]));
     if (dependency.startsWith('../') || path.posix.isAbsolute(dependency)) {
       throw new Error(`Import local fora da extensão: ${relative} -> ${dependency}`);

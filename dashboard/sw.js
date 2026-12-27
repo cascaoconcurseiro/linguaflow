@@ -9,9 +9,12 @@ const APP_SHELL = [
   '/js/core/app.js?v=3.0.70',
   '/css/globals.css?v=editorial-115',
   '/css/editorial.css?v=119',
+  '/css/course-system.css?v=1.0.0',
+  '/css/course-player.css?v=1.0.0',
   '/css/editorial-study.css?v=1',
   '/css/editorial-sections.css?v=1',
   '/css/editorial-home.css?v=1',
+  '/css/admin.css',
   '/icons/coast-570.svg',
   '/manifest.webmanifest',
   '/icons/icon192.png',
@@ -30,7 +33,6 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME)
       // addAll atômico falharia tudo se 1 URL der 404; cacheia um a um
       .then((cache) => Promise.allSettled(APP_SHELL.map((u) => cache.add(u))))
-      .then(() => self.skipWaiting())
   );
 });
 

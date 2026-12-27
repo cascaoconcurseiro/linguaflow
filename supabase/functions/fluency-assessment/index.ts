@@ -252,9 +252,14 @@ async function consumeQuota(
 
 async function callProvider(
   req: Request,
+  admin: ReturnType<typeof createClient>,
   payload: SubmissionPayload,
 ): Promise<unknown> {
-  const deepSeekKey = Deno.env.get("DEEPSEEK_API_KEY");
+  let deepSeekKey = Deno.env.get("DEEPSEEK_API_KEY");
+  if (!deepSeekKey) {
+    const { data: vaultKey } = await admin.rpc("get_deepseek_key");
+    deepSeekKey = vaultKey || undefined;
+  }
   if (!deepSeekKey) throw new Error("provider_unavailable");
 
   const prompt = assessmentPrompt(payload);
@@ -413,7 +418,7 @@ Deno.serve(async (req) => {
 
     let candidate: unknown;
     try {
-      candidate = await callProvider(req, payload);
+      candidate = await callProvider(req, admin, payload);
     } catch {
       return jsonResponse(cors, 502, {
         error: "provider_unavailable",

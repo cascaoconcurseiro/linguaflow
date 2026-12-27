@@ -52,9 +52,10 @@ export class ReaderStoriesRepository {
   }
 
   async _fetchStories(limit = 50) {
+    const cacheGen = this.db._cacheGeneration;
     const rows = await this.db._fetch(`stories?select=*&order=created_at.desc&limit=${limit}`);
     if (!rows) throw new Error('Não foi possível carregar as histórias do Supabase.');
-    if (limit === 50) {
+    if (limit === 50 && cacheGen === this.db._cacheGeneration) {
       this._storiesCache = { data: rows, ts: Date.now() };
       this.db._storiesCache = this._storiesCache;
     }
@@ -76,6 +77,7 @@ export class ReaderStoriesRepository {
       headers: { 'Prefer': 'return=minimal' },
       body: { archived: Boolean(archived), updated_at: new Date().toISOString() },
     });
+    this.invalidateCache();
     return { ok: true };
   }
 

@@ -53,9 +53,10 @@ if (!isSupported) {
         reviewOverlay.toggle();
       }, { signal: lifecycle.signal });
 
-      // Tecla R = toggle review (fallback com proteção isEditableTarget)
+      // Tecla R = toggle review (fallback com proteção isEditableTarget e só com LF ativo)
       document.addEventListener('keydown', (e) => {
         if (e.key === 'r' || e.key === 'R') {
+          if (!engine.isActivated) return;
           if (isEditableTarget(e)) return;
           if (e.ctrlKey || e.metaKey || e.altKey) return;
           e.preventDefault?.();

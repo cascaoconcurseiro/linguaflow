@@ -1,7 +1,40 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["background/**/*.js", "content/**/*.js", "dashboard/**/*.js", "popup/**/*.js", "utils/**/*.js", "scripts/**/*.js", "tests/**/*.mjs", "supabase/functions/**/*.ts", "playwright.config.mjs", "stryker.config.mjs"],
-  "project": ["background/**/*.js", "content/**/*.js", "dashboard/**/*.js", "popup/**/*.js", "utils/**/*.js", "scripts/**/*.js", "tests/**/*.mjs", "supabase/functions/**/*.ts"],
-  "ignore": ["dist/**", "node_modules/**", "backups/**"],
-  "ignoreDependencies": ["@playwright/test", "@stryker-mutator/core", "@stryker-mutator/command-runner", "knip", "@biomejs/biome", "@commitlint/cli", "@commitlint/config-conventional", "http-server", "jsr", "npm"]
+  "entry": [
+    "background/service-worker.js",
+    "content/boot.js",
+    "content/injector.js",
+    "content/index.js",
+    "content/web-reader.js",
+    "content/youtube-hook.js",
+    "content/hbo-inject.js",
+    "dashboard/js/core/app.js",
+    "dashboard/sw.js",
+    "popup/popup.js",
+    "utils/video-utils.js",
+    "scripts/*.mjs",
+    "scripts/*.js",
+    "tests/**/*.mjs",
+    "supabase/functions/*/index.ts"
+  ],
+  "project": [
+    "background/**/*.js",
+    "content/**/*.js",
+    "dashboard/**/*.js",
+    "popup/**/*.js",
+    "utils/**/*.js",
+    "scripts/**/*.js",
+    "tests/**/*.mjs",
+    "supabase/functions/**/*.ts"
+  ],
+  "ignoreDependencies": [
+    "@stryker-mutator/command-runner",
+    "http-server",
+    "jsr",
+    "npm"
+  ],
+  "rules": {
+    "exports": "warn",
+    "types": "warn"
+  }
 }

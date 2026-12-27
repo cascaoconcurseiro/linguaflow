@@ -504,7 +504,7 @@ function renderUI(container, app) {
   const runBatchAction = async (actionFn) => {
     if (batchBusy) return;
     batchBusy = true;
-    const batchButtons = container.querySelectorAll('.batch-actions-bar button');
+    const batchButtons = container.querySelectorAll('.batch-bar-actions button');
     batchButtons.forEach(b => { b.disabled = true; });
     try {
       await actionFn();
@@ -589,9 +589,14 @@ function renderUI(container, app) {
   }));
 
   document.getElementById('batch-btn-cat')?.addEventListener('click', () => runBatchAction(async () => {
-    const newCat = prompt('Digite a categoria de destino (ex: word, phrasal, slang, idiom):');
+    const allowedCategories = ['word', 'phrasal', 'slang', 'idiom'];
+    const newCat = prompt('Digite a categoria de destino (word, phrasal, slang ou idiom):');
     if (!newCat || !newCat.trim()) return;
     const catClean = newCat.trim().toLowerCase();
+    if (!allowedCategories.includes(catClean)) {
+      app.showToast('Categoria inválida. Use: word, phrasal, slang ou idiom.', 'error');
+      return;
+    }
     const ids = Array.from(selectedWordIds);
     const chunkSize = 5;
     for (let i = 0; i < ids.length; i += chunkSize) {
@@ -645,7 +650,7 @@ function renderUI(container, app) {
     backfillBtn.addEventListener('click', async () => {
       backfillBtn.disabled = true;
       backfillBtn.textContent = 'Gerando...';
-      const bannerText = document.querySelector('#ai-backfill-banner span:nth-child(2)');
+      const bannerText = document.querySelector('#ai-backfill-banner span');
       
       const missing = allWords.filter(w => w.category !== 'sentence' && (!w.context_sentence || w.context_sentence === w.word || w.context_sentence.trim() === '' || !w.ai_chunks));
       let count = 0;

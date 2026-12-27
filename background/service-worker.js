@@ -145,6 +145,7 @@ ensureAlarms(chrome.alarms, [
   { name: 'srs-reminder', periodInMinutes: 60 },
   { name: 'word-save-sync', periodInMinutes: 1 },
   { name: 'listening-sync', periodInMinutes: 1 },
+  { name: 'ai-backfill', periodInMinutes: 30 },
 ]);
 
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -154,6 +155,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     _sweepStaleCache();
   }
   if (alarm.name === 'word-save-sync') syncPendingWordSaves();
+  if (alarm.name === 'ai-backfill') backfillMissingSentences().catch(() => {});
 });
 
 chrome.runtime.onStartup?.addListener(() => syncPendingWordSaves());
@@ -170,10 +172,12 @@ chrome.runtime.onInstalled.addListener(() => {
     }
     if (Object.keys(defaults).length > 0) chrome.storage.sync.set(defaults);
   });
-  chrome.contextMenus.create({
-    id: 'linguaflow-save',
-    title: 'Salvar no LinguaFlow',
-    contexts: ['selection'],
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: 'linguaflow-save',
+      title: 'Salvar no LinguaFlow',
+      contexts: ['selection'],
+    }, () => { void chrome.runtime?.lastError; });
   });
   clearBadLingueeCache();
 });
@@ -197,10 +201,10 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'linguaflow-save') {
     // O dashboard é o produto, não uma página hospedeira da extensão.
     if (isLinguaFlowUrl(tab?.url)) return;
-    chrome.tabs.sendMessage(tab.id, {
+    Promise.resolve(chrome.tabs.sendMessage(tab.id, {
       action: 'openWordPopup',
       payload: { word: info.selectionText.trim() },
-    });
+    })).catch(() => {});
   }
 });
 
@@ -945,5 +949,3 @@ async function generateAIVariation(word, sentence) {
 async function backfillMissingSentences() {
   return backfillMissingSentencesModule({ db, getApiConfig, generateChunksWithAI, notifyDashboards });
 }
-
-setTimeout(backfillMissingSentences, 10000);

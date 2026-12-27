@@ -67,6 +67,7 @@
 
     const originalFetch = window.fetch;
     let currentSourceLang = 'en';
+    let lfActivated = null;
     let preloadedVideoKey = '';
     let reloadedCaptionKey = '';
     // Grace period for the player's own timedtext request before asking it again.
@@ -216,6 +217,7 @@
     // ── GESTÃO DE TRILHA ORIGINAL (YouTube Player API) ──────────────────────
 
     const ensureOriginalTrack = () => {
+        if (lfActivated === false) return false;
         try {
             const moviePlayer = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
             if (!moviePlayer || typeof moviePlayer.getOption !== 'function' || typeof moviePlayer.setOption !== 'function') {
@@ -289,6 +291,9 @@
         if (e.data.type === 'LF_PRELOAD_SUBTITLES') {
             replayCapturedCaptions();
             preloadFullSubtitleTrack();
+        } else if (e.data.type === 'LF_SET_ACTIVATED') {
+            lfActivated = e.data.active !== false;
+            if (lfActivated) ensureOriginalTrack();
         } else if (e.data.type === 'LF_SET_SOURCE_LANG' && typeof e.data.sourceLang === 'string') {
             if (currentSourceLang !== e.data.sourceLang) preloadedVideoKey = '';
             currentSourceLang = e.data.sourceLang;
@@ -308,9 +313,15 @@
     
     // Tenta capturar o player do YouTube para monitorar estados (Pause/Play/Seek)
     let lastPlayerState = -1;
+    let monitorAttempts = 0;
+    const isWatchLikePage = () => {
+        const p = window.location.pathname || '';
+        return p.startsWith('/watch') || p.startsWith('/shorts') || p.startsWith('/live') || p.startsWith('/embed');
+    };
     const monitorPlayer = () => {
         const moviePlayer = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
         if (moviePlayer && moviePlayer.addEventListener) {
+            monitorAttempts = 0;
             ensureOriginalTrack();
             preloadFullSubtitleTrack();
             // Se o YouTube trocar de legenda via API interna, pegamos aqui
@@ -324,7 +335,8 @@
                 }
             });
             console.debug('[LinguaFlow] 🎥 Monitor de Player acoplado com sucesso.');
-        } else {
+        } else if (isWatchLikePage() && monitorAttempts < 30) {
+            monitorAttempts++;
             setTimeout(monitorPlayer, 1000); // Tenta novamente se o player ainda não carregou
         }
     };

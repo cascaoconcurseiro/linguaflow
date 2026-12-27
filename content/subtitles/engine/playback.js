@@ -613,7 +613,7 @@ export class PlaybackMethods {
     popover.innerHTML = `
       <div class="lf-speed-head">
         <span class="lf-speed-title">⚡ Velocidade da Fala</span>
-        <span class="lf-speed-val" id="lf-speed-display-val">${currentRate.toFixed(2).replace(/\\.?0+$/, '')}×</span>
+        <span class="lf-speed-val" id="lf-speed-display-val">${currentRate.toFixed(2).replace(/\.?0+$/, '')}×</span>
       </div>
       <div class="lf-speed-presets">
         ${presetsHtml}
@@ -667,7 +667,7 @@ export class PlaybackMethods {
       const val = parseFloat(e.target.value);
       this._setPlaybackRate(val);
       const valDisp = popover.querySelector('#lf-speed-display-val');
-      if (valDisp) valDisp.textContent = `${val.toFixed(2).replace(/\\.?0+$/, '')}×`;
+      if (valDisp) valDisp.textContent = `${val.toFixed(2).replace(/\.?0+$/, '')}×`;
       popover.querySelectorAll('.lf-speed-chip').forEach((c) => {
         c.classList.toggle('is-selected', Math.abs(parseFloat(c.dataset.rate) - val) < 0.03);
       });

@@ -161,6 +161,7 @@ export async function renderCoursePractice(container, app, params = {}) {
   let audioToken = 0;
   let heartbeatWarned = false;
   let advancing = false;
+  let explanationHeld = false;
   let focusedSlot = 0;
 
   renderShell();
@@ -608,7 +609,6 @@ export async function renderCoursePractice(container, app, params = {}) {
     setTimeout(result.nextStage === 'example' ? () => { if (!disposed) showUnit(); } : advance, result.nextStage === 'example' ? 700 : 500);
   }
 
-  let explanationHeld = false;
   function continueAfterExplanation() {
     if (!explanationHeld) return;
     explanationHeld = false;
@@ -670,6 +670,13 @@ export async function renderCoursePractice(container, app, params = {}) {
 
   function closeBreakdown() {
     const panel = container.querySelector('#course-breakdown');
+    if (!panel) return;
+    if (explanationHeld) {
+      panel.hidden = false;
+      panel.innerHTML = '<button type="button" class="course-btn-primary-lg" data-action="continue-after-explain">Continuar</button>';
+      panel.querySelector('[data-action="continue-after-explain"]')?.focus();
+      return;
+    }
     panel.hidden = true;
     panel.innerHTML = '';
   }

@@ -44,6 +44,10 @@ export async function renderSettings(container, app) {
   const cefr = savedCefr || '';
   const ttsLang = savedTtsLang || 'en-US';
   const ttsSpeed = savedTtsSpeed || 'normal';
+  try {
+    localStorage.setItem('lf_tts_lang', ttsLang);
+    localStorage.setItem('lf_tts_speed', ttsSpeed);
+  } catch { /* storage indisponível */ }
   const gradInt = srsGradInt || '1';
   const maxInt = srsMaxInt || '36500';
   const intMod = srsIntMod || '100';
@@ -251,16 +255,16 @@ export async function renderSettings(container, app) {
             <div style="flex:1; min-width:200px;">
               <span id="tts-lang-label" style="font-weight:bold; color:var(--color-text); display:block; margin-bottom:8px; font-size:14px;">Sotaque</span>
               <div id="tts-lang-selector" role="group" aria-labelledby="tts-lang-label" style="display:flex; gap:8px;">
-                <button class="tts-opt-btn" data-lang="en-US" aria-pressed="${ttsLang === 'en-US' ? 'true' : 'false'}" style="flex:1; padding:10px; border-radius:var(--radius-sm); border:2px solid var(--color-primary); background:rgba(88,204,2,0.1); font-family:var(--font-main); font-weight:800; cursor:pointer; color:var(--color-text);">Americano</button>
-                <button class="tts-opt-btn" data-lang="en-GB" aria-pressed="${ttsLang === 'en-GB' ? 'true' : 'false'}" style="flex:1; padding:10px; border-radius:var(--radius-sm); border:2px solid var(--color-border); background:var(--color-surface); font-family:var(--font-main); font-weight:700; cursor:pointer; color:var(--color-text-light);">Britânico</button>
+                <button class="tts-opt-btn" data-lang="en-US" aria-pressed="${ttsLang === 'en-US' ? 'true' : 'false'}" style="flex:1; padding:10px; border-radius:var(--radius-sm); border:2px solid ${ttsLang === 'en-US' ? 'var(--color-primary)' : 'var(--color-border)'}; background:${ttsLang === 'en-US' ? 'rgba(88,204,2,0.1)' : 'var(--color-surface)'}; font-family:var(--font-main); font-weight:${ttsLang === 'en-US' ? '800' : '700'}; cursor:pointer; color:${ttsLang === 'en-US' ? 'var(--color-text)' : 'var(--color-text-light)'};">Americano</button>
+                <button class="tts-opt-btn" data-lang="en-GB" aria-pressed="${ttsLang === 'en-GB' ? 'true' : 'false'}" style="flex:1; padding:10px; border-radius:var(--radius-sm); border:2px solid ${ttsLang === 'en-GB' ? 'var(--color-primary)' : 'var(--color-border)'}; background:${ttsLang === 'en-GB' ? 'rgba(88,204,2,0.1)' : 'var(--color-surface)'}; font-family:var(--font-main); font-weight:${ttsLang === 'en-GB' ? '800' : '700'}; cursor:pointer; color:${ttsLang === 'en-GB' ? 'var(--color-text)' : 'var(--color-text-light)'};">Britânico</button>
               </div>
             </div>
             <div style="flex:1; min-width:200px;">
               <span id="tts-speed-label" style="font-weight:bold; color:var(--color-text); display:block; margin-bottom:8px; font-size:14px;">Velocidade</span>
               <div id="tts-speed-selector" role="group" aria-labelledby="tts-speed-label" style="display:flex; gap:8px;">
-                <button class="tts-speed-btn" data-speed="slow" aria-pressed="${ttsSpeed === 'slow' ? 'true' : 'false'}" style="flex:1; padding:10px; border-radius:var(--radius-sm); border:2px solid var(--color-border); background:var(--color-surface); font-family:var(--font-main); font-weight:700; cursor:pointer; color:var(--color-text-light); font-size:13px;">Lento</button>
-                <button class="tts-speed-btn" data-speed="normal" aria-pressed="${ttsSpeed === 'normal' ? 'true' : 'false'}" style="flex:1; padding:10px; border-radius:var(--radius-sm); border:2px solid var(--color-primary); background:rgba(88,204,2,0.1); font-family:var(--font-main); font-weight:800; cursor:pointer; font-size:13px; color:var(--color-text);">Normal</button>
-                <button class="tts-speed-btn" data-speed="native" aria-pressed="${ttsSpeed === 'native' ? 'true' : 'false'}" style="flex:1; padding:10px; border-radius:var(--radius-sm); border:2px solid var(--color-border); background:var(--color-surface); font-family:var(--font-main); font-weight:700; cursor:pointer; color:var(--color-text-light); font-size:13px;">Nativo</button>
+                <button class="tts-speed-btn" data-speed="slow" aria-pressed="${ttsSpeed === 'slow' ? 'true' : 'false'}" style="flex:1; padding:10px; border-radius:var(--radius-sm); border:2px solid ${ttsSpeed === 'slow' ? 'var(--color-primary)' : 'var(--color-border)'}; background:${ttsSpeed === 'slow' ? 'rgba(88,204,2,0.1)' : 'var(--color-surface)'}; font-family:var(--font-main); font-weight:${ttsSpeed === 'slow' ? '800' : '700'}; cursor:pointer; color:${ttsSpeed === 'slow' ? 'var(--color-text)' : 'var(--color-text-light)'}; font-size:13px;">Lento</button>
+                <button class="tts-speed-btn" data-speed="normal" aria-pressed="${ttsSpeed === 'normal' ? 'true' : 'false'}" style="flex:1; padding:10px; border-radius:var(--radius-sm); border:2px solid ${ttsSpeed === 'normal' ? 'var(--color-primary)' : 'var(--color-border)'}; background:${ttsSpeed === 'normal' ? 'rgba(88,204,2,0.1)' : 'var(--color-surface)'}; font-family:var(--font-main); font-weight:${ttsSpeed === 'normal' ? '800' : '700'}; cursor:pointer; font-size:13px; color:${ttsSpeed === 'normal' ? 'var(--color-text)' : 'var(--color-text-light)'};">Normal</button>
+                <button class="tts-speed-btn" data-speed="native" aria-pressed="${ttsSpeed === 'native' ? 'true' : 'false'}" style="flex:1; padding:10px; border-radius:var(--radius-sm); border:2px solid ${ttsSpeed === 'native' ? 'var(--color-primary)' : 'var(--color-border)'}; background:${ttsSpeed === 'native' ? 'rgba(88,204,2,0.1)' : 'var(--color-surface)'}; font-family:var(--font-main); font-weight:${ttsSpeed === 'native' ? '800' : '700'}; cursor:pointer; color:${ttsSpeed === 'native' ? 'var(--color-text)' : 'var(--color-text-light)'}; font-size:13px;">Nativo</button>
               </div>
             </div>
           </div>
@@ -443,6 +447,7 @@ export async function renderSettings(container, app) {
       btn.style.background = 'rgba(88,204,2,0.1)';
       btn.style.color = 'var(--color-text)';
       btn.style.fontWeight = '800';
+      try { localStorage.setItem('lf_tts_lang', btn.dataset.lang); } catch { /* silent */ }
       await lfDb.setSetting('lf_tts_lang', btn.dataset.lang);
     });
   });
@@ -467,6 +472,7 @@ export async function renderSettings(container, app) {
       btn.style.background = 'rgba(88,204,2,0.1)';
       btn.style.color = 'var(--color-text)';
       btn.style.fontWeight = '800';
+      try { localStorage.setItem('lf_tts_speed', btn.dataset.speed); } catch { /* silent */ }
       await lfDb.setSetting('lf_tts_speed', btn.dataset.speed);
     });
   });

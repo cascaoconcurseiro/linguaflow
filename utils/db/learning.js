@@ -124,7 +124,10 @@ export class LearningMethods {
         signal: controller.signal,
       });
       const text = await response.text();
-      const body = text ? JSON.parse(text) : {};
+      let body = {};
+      if (text) {
+        try { body = JSON.parse(text); } catch { body = { error: `Resposta inválida do servidor (${response.status}).` }; }
+      }
       if (!response.ok) {
         throw classifyRequestError(
           new Error(body?.error || `Falha ao avaliar fluência (${response.status}).`),

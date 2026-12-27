@@ -3,7 +3,7 @@ import { renderHome } from '../ui/homeView.js';
 import { renderFluencyCheck } from '../ui/fluencyCheckView.js';
 import { bindViewStateAction, renderViewState } from '../ui/viewState.js';
 import { db } from '../../../utils/db.js';
-import { observe, observeError, startSpan } from '../../../utils/observability.js';
+import { configureObservability, observe, observeError, startSpan } from '../../../utils/observability.js';
 import { courseHashFor, parseRouteHash } from './routeHash.js';
 
 const renderLibrary = (...args) => import('../ui/libraryView.js').then((m) => m.renderLibrary(...args));
@@ -21,6 +21,21 @@ const renderCourses = (...args) => import('../ui/coursesView.js').then((m) => m.
 const renderCoursePractice = (...args) => import('../ui/coursePracticeView.js').then((m) => m.renderCoursePractice(...args));
 
 const CLIENT_BUILD = '3.0.70';
+configureObservability({
+  serviceName: 'linguaflow-pwa',
+  serviceVersion: CLIENT_BUILD,
+  environment: typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'development' : 'production',
+});
+if (typeof window !== 'undefined' && !window.__lfObservabilityBound) {
+  window.__lfObservabilityBound = true;
+  window.__lfTelemetryBuffer = [];
+  window.addEventListener('lf_observability', (ev) => {
+    const detail = ev?.detail;
+    if (!detail) return;
+    window.__lfTelemetryBuffer.push(detail);
+    if (window.__lfTelemetryBuffer.length > 100) window.__lfTelemetryBuffer.shift();
+  });
+}
 // Rotas cujo render recebe os parâmetros de navegação (lição, modo, aba).
 const ROUTES_WITH_PARAMS = new Set(['study', 'courses', 'course-practice', 'library', 'stories']);
 // Rotas restauradas ao recarregar (hash da URL). O player volta para Cursos:
@@ -79,16 +94,15 @@ if ('serviceWorker' in navigator && (typeof location === 'undefined' || location
       .then(reg => {
         reg.update().catch(() => {});
         console.log('[SW] Registrado com sucesso:', reg.scope);
-        // Worker novo já esperando (aba ficou aberta durante um deploy)
+        // Worker novo já esperando (aba ficou aberta durante um deploy):
+        // oferece o banner "Atualizar" sem interromper o estudo com reload forçado.
         if (reg.waiting && navigator.serviceWorker.controller) {
-          try { reg.waiting.postMessage('SKIP_WAITING'); } catch { /* silent */ }
           promptUpdate(reg.waiting);
         }
         reg.addEventListener('updatefound', () => {
           const incoming = reg.installing;
           incoming?.addEventListener('statechange', () => {
             if (incoming.state === 'installed' && navigator.serviceWorker.controller) {
-              try { incoming.postMessage('SKIP_WAITING'); } catch { /* silent */ }
               promptUpdate(incoming);
             }
           });
@@ -243,10 +257,19 @@ class App {
       // Garante perfil de usuário no Supabase (XP/gamificação)
       db.ensureUserStats().catch(() => {});
       import('../ui/systemNotice.js').then((m) => m.showSystemNotice(db)).catch(() => {});
+      // Sincroniza preferências de TTS do Supabase para localStorage (lidas por tts.js/studyView/readerView)
+      db.getSettings(['lf_tts_lang', 'lf_tts_speed']).then((s) => {
+        try {
+          if (s?.lf_tts_lang) localStorage.setItem('lf_tts_lang', s.lf_tts_lang);
+          if (s?.lf_tts_speed) localStorage.setItem('lf_tts_speed', s.lf_tts_speed);
+        } catch { /* silent */ }
+      }).catch(() => {});
       this.revealAdminEntry();
-      // Rota inicial: a do hash (recarregar mantém a tela), senão Hoje
+      // Rota inicial: hash tem precedência; fallback para pathname (ex: Web Push /study)
       const { route: hashRoute, params: hashParams } = parseRouteHash(window.location.hash);
+      const pathRoute = (window.location.pathname || '').replace(/^\/+|\/+$/g, '').split('/')[0];
       if (RESTORABLE_ROUTES.has(hashRoute)) this.navigate(hashRoute, hashParams);
+      else if (RESTORABLE_ROUTES.has(pathRoute)) this.navigate(pathRoute);
       else this.navigate('home');
       // Escuta mensagens do service worker (palavra salva no player)
       if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
@@ -349,11 +372,14 @@ class App {
       item.textContent = `Administração (${pending})`;
       item.setAttribute('aria-label', `Administração, ${pending} pendência(s): ${summary.reports_new} relato(s) novo(s)${summary.pin_locked ? ', painel bloqueado' : ''}${summary.errors_1h > 10 ? ', muitos erros na última hora' : ''}`);
     }).catch(() => {});
-    item.addEventListener('click', () => {
-      this.setProfileMenuOpen(false);
-      if (db._getAdminSessionToken()) this.navigate('admin');
-      else this.navigate('settings', { adminPin: true });
-    });
+    if (!item.dataset.adminBound) {
+      item.dataset.adminBound = '1';
+      item.addEventListener('click', () => {
+        this.setProfileMenuOpen(false);
+        if (db._getAdminSessionToken()) this.navigate('admin');
+        else this.navigate('settings', { adminPin: true });
+      });
+    }
   }
 
   setProfileMenuOpen(open, restoreFocus = false) {
@@ -691,6 +717,19 @@ class App {
     try {
       await db.logout();
     } finally {
+      Object.values(this.viewContainers || {}).forEach((el) => el?.remove?.());
+      this.viewContainers = {};
+      const adminItem = document.getElementById('profile-admin-item');
+      if (adminItem) {
+        adminItem.hidden = true;
+        adminItem.textContent = 'Administração';
+        adminItem.removeAttribute('aria-label');
+      }
+      try {
+        localStorage.removeItem('lf_saved_stories');
+        localStorage.removeItem('lf_reader_texts');
+        sessionStorage.removeItem('lf_admin_token');
+      } catch { /* storage indisponível */ }
       this.setAuthenticated(false);
       this.navigate('login');
     }

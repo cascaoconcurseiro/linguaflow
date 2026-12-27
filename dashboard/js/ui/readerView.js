@@ -9,7 +9,7 @@ import { playNaturalAudio } from '../core/tts.js';
 import { translator } from '../../../utils/translator.js';
 import { lemma } from '../../../utils/lemma.js';
 import { parseEpub } from '../core/epub.js';
-import { renderViewState } from './viewState.js';
+import { escapeHtml, renderViewState } from './viewState.js';
 import { bindReadingHeader, renderReadingHeader } from './readingHub.js';
 import { enrichCard } from '../core/ai.js';
 import { isExtensionContext as isExtension } from '../core/env.js';
@@ -235,7 +235,7 @@ function renderTokens(content) {
         const st = wordStatus(part);
         return `<span class="rw rw-${st}" data-w="${part}" tabindex="0">${part}</span>`;
       }
-      return part.replace(/\n/g, '<br>');
+      return escapeHtml(part).replace(/\n/g, '<br>');
     }).join('');
     return `<p class="reader-paragraph">${inner}</p>`;
   }).join('');

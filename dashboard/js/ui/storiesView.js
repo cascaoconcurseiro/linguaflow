@@ -524,6 +524,10 @@ export function renderStories(container, app, params = {}) {
     if (tooltipTimer) clearTimeout(tooltipTimer);
     wordTooltip.style.display = 'none';
   };
+  app.onLeaveView?.(() => {
+    hideWordTooltip();
+    wordTooltip.remove();
+  });
 
   const showWordTooltip = (span) => {
     if (!span) return;
@@ -1100,6 +1104,7 @@ export function renderStories(container, app, params = {}) {
     window.getSelection().removeAllRanges();
     floatingToolbar.style.display = 'none';
 
+    currentWordTranslation = '';
     currentSelectedWord = cleanWord;
     currentSelectedSentence = findSentenceForWord(rawWord, spanEl);
     

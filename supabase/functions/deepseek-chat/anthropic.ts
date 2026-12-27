@@ -5,7 +5,7 @@
 
 export const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 export const ANTHROPIC_VERSION = "2023-06-01";
-export const DEFAULT_ANTHROPIC_MODEL = "claude-haiku-5-5";
+export const DEFAULT_ANTHROPIC_MODEL = "claude-3-5-haiku-latest";
 
 export type ChatMessage = { role: string; content: string };
 

@@ -173,9 +173,11 @@ class Database {
         if (res.status === 204) return [];
         const err = await res.text();
         if (res.status === 401 && !options._authRetried) {
-          // O PostgREST recusa o JWT antes de executar qualquer coisa, então
-          // repetir uma escrita aqui não duplica efeito.
-          const refreshed = await this._refreshTokenIfNeeded({ force: true });
+          // Evita refresh duplicado se outra requisição concorrente já rotacionou o JWT.
+          const currentSession = await this._readSession();
+          const refreshed = (currentSession?.access_token && currentSession.access_token !== token)
+            ? currentSession
+            : await this._refreshTokenIfNeeded({ force: true });
           if (refreshed?.access_token && refreshed.access_token !== token) {
             const retryHeaders = { ...(options.headers || {}) };
             if (headers['Content-Type']) retryHeaders['Content-Type'] = headers['Content-Type'];
@@ -183,7 +185,7 @@ class Database {
           }
         }
         if (res.status === 401) {
-          this.logout();
+          await this.logout();
           if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('lf_auth_expired'));
           }
@@ -332,6 +334,11 @@ class Database {
     if (typeof window !== 'undefined' && window.localStorage) {
       localStorage.removeItem('lf_supabase_session');
     }
+    this._adminSessionToken = null;
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      try { sessionStorage.removeItem('lf_admin_token'); } catch { /* silent */ }
+    }
+    this._canonicalLexiconMemory?.clear?.();
     this._invalidateReadCache();
     this._srsCache = null;
     this._ensureUserStatsPromise = null;

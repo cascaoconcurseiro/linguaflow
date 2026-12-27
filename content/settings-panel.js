@@ -94,7 +94,7 @@ export class SettingsPanel {
         }
       }
     }
-    const event = new CustomEvent('lf_theme_changed', { detail: { theme } });
+    const event = new CustomEvent('lf_theme_changed', { detail: { theme }, bubbles: true });
     document.dispatchEvent(event);
   }
 

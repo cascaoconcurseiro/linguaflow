@@ -16,7 +16,7 @@ const UPSTREAM_BUDGET_MS = 15_000;
 function corsHeadersFor(origin: string | null) {
   const allowed = !!origin && (
     origin.startsWith("chrome-extension://") ||
-    /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.vercel\.app$/.test(origin) ||
+    /^https:\/\/(?:linguaeflow|linguaflow)(?:-[a-z0-9]+)*\.vercel\.app$/.test(origin) ||
     origin === "http://localhost:3000" ||
     origin === "http://localhost:5173"
   );

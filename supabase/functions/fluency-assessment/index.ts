@@ -40,7 +40,7 @@ function corsHeadersFor(origin: string | null): Record<string, string> {
   ].filter((value): value is string => Boolean(value));
   const isAllowed = !!origin && (
     origin.startsWith("chrome-extension://") ||
-    /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.vercel\.app$/.test(origin) ||
+    /^https:\/\/(?:linguaeflow|linguaflow)(?:-[a-z0-9]+)*\.vercel\.app$/.test(origin) ||
     origin === "http://localhost:3000" ||
     origin === "http://localhost:5173" ||
     configuredOrigins.includes(origin)

@@ -5,15 +5,16 @@
 
 export const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 export const ANTHROPIC_VERSION = "2023-06-01";
-export const DEFAULT_ANTHROPIC_MODEL = "claude-3-5-haiku-latest";
+export const DEFAULT_ANTHROPIC_MODEL = "claude-haiku-5-5";
 
 export type ChatMessage = { role: string; content: string };
 
-// Claude exige: "system" separado, primeira mensagem do usuário e papéis
-// alternados. Junta mensagens consecutivas do mesmo papel.
+// Claude exige: "system" separado, papéis alternados e conversa que começa e
+// termina no usuário. Junta mensagens consecutivas do mesmo papel.
+// "temperature" não é enviada: os modelos atuais recusam valores fora do padrão.
 export function toAnthropicRequest(
   messages: ChatMessage[],
-  opts: { model: string; maxTokens: number; temperature: number; stream: boolean },
+  opts: { model: string; maxTokens: number; stream: boolean },
 ) {
   const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
   const turns: ChatMessage[] = [];
@@ -26,11 +27,15 @@ export function toAnthropicRequest(
   if (turns.length === 0 || turns[0].role !== "user") {
     turns.unshift({ role: "user", content: "Continue." });
   }
+  if (turns[turns.length - 1].role !== "user") {
+    turns.push({ role: "user", content: "Continue." });
+  }
   return {
     model: opts.model,
     max_tokens: opts.maxTokens,
-    // A API da Anthropic aceita temperatura de 0 a 1.
-    temperature: Math.min(Math.max(opts.temperature, 0), 1),
+    // O Haiku 5.5 raciocina por padrão e isso consome max_tokens: com os limites
+    // curtos do app, a resposta viria vazia. Outros modelos recusam "disabled".
+    ...(opts.model.startsWith("claude-haiku-5-5") ? { thinking: { type: "disabled" } } : {}),
     stream: opts.stream,
     ...(system ? { system } : {}),
     messages: turns,

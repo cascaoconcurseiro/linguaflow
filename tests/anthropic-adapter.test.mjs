@@ -1,26 +1,34 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  toAnthropicRequest, fromAnthropicResponse, anthropicSseToOpenAi,
+  DEFAULT_ANTHROPIC_MODEL, toAnthropicRequest, fromAnthropicResponse, anthropicSseToOpenAi,
 } from '../supabase/functions/deepseek-chat/anthropic.ts';
 
-const opts = { model: 'claude-haiku-5-5', maxTokens: 300, temperature: 1.4, stream: false };
+const opts = { model: 'claude-haiku-5-5', maxTokens: 300, stream: false };
 
-// system sai das mensagens; papéis consecutivos são unidos; temperatura limitada a 1
+// system sai das mensagens; papéis consecutivos são unidos
 const req = toAnthropicRequest([
   { role: 'system', content: 'A' }, { role: 'system', content: 'B' },
   { role: 'user', content: 'oi' }, { role: 'user', content: 'tudo bem?' },
   { role: 'assistant', content: 'olá' },
 ], opts);
 assert.equal(req.system, 'A\n\nB');
-assert.deepEqual(req.messages.map((m) => m.role), ['user', 'assistant']);
+assert.deepEqual(req.messages.map((m) => m.role), ['user', 'assistant', 'user']);
 assert.equal(req.messages[0].content, 'oi\n\ntudo bem?');
-assert.equal(req.temperature, 1);
 assert.equal(req.max_tokens, 300);
 
-// conversa que começa pelo assistente ganha um turno de usuário inicial
+// Haiku 5.5: recusa temperature e raciocina por padrão, gastando max_tokens antes do texto
+assert.equal(DEFAULT_ANTHROPIC_MODEL, 'claude-haiku-5-5');
+assert.ok(!('temperature' in req));
+assert.deepEqual(req.thinking, { type: 'disabled' });
+// outros modelos recusam thinking desligado: o campo não pode ser enviado
+const other = toAnthropicRequest([{ role: 'user', content: 'x' }], { ...opts, model: 'claude-sonnet-5-6' });
+assert.ok(!('thinking' in other));
+
+// a conversa sempre começa e termina no usuário
 const lead = toAnthropicRequest([{ role: 'assistant', content: 'x' }], opts);
-assert.equal(lead.messages[0].role, 'user');
+assert.deepEqual(lead.messages.map((m) => m.role), ['user', 'assistant', 'user']);
+assert.equal(toAnthropicRequest([{ role: 'user', content: 'x' }], opts).messages.length, 1);
 assert.equal(toAnthropicRequest([{ role: 'user', content: 'x' }], opts).system, undefined);
 
 // resposta sem streaming no formato OpenAI
@@ -52,4 +60,8 @@ assert.ok(text.includes('data: [DONE]'));
 const src = readFileSync(new URL('../supabase/functions/deepseek-chat/index.ts', import.meta.url), 'utf8');
 assert.match(src, /AI_PROVIDER"\) === "anthropic"/);
 assert.match(src, /model:\s*"deepseek-chat"/);
+
+// falha de rede do DeepSeek: detalhe só no log, nunca na resposta ao cliente
+assert.match(src, /console\.error\("\[deepseek-chat\] deepseek_network_error"/);
+assert.doesNotMatch(src, /primaryError/);
 console.log('anthropic-adapter: ok');

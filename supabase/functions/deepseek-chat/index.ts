@@ -190,7 +190,6 @@ Deno.serve(async (req) => {
           body: JSON.stringify(toAnthropicRequest(body.messages, {
             model: claudeModel,
             maxTokens: payload.max_tokens,
-            temperature: payload.temperature,
             stream: wantStream,
           })),
         });
@@ -231,7 +230,6 @@ Deno.serve(async (req) => {
     const deepSeekKey = DEEPSEEK_API_KEY;
 
     let response: Response | null = null;
-    let primaryError = "";
     try {
       response = await fetch("https://api.deepseek.com/chat/completions", {
         signal: AbortSignal.any([req.signal, AbortSignal.timeout(UPSTREAM_BUDGET_MS)]),
@@ -246,11 +244,11 @@ Deno.serve(async (req) => {
         }),
       });
     } catch (e) {
-      primaryError = (e as Error).message;
+      console.error("[deepseek-chat] deepseek_network_error", { message: (e as Error)?.message });
     }
 
     if (!response) {
-      return new Response(JSON.stringify({ error: `IA indisponível no momento (${primaryError || "falha de rede"}). Tente de novo em instantes.` }), {
+      return new Response(JSON.stringify({ error: "IA temporariamente indisponível. Tente novamente em instantes." }), {
         status: 502, headers: cors,
       });
     }

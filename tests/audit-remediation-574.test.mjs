@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { isLinguaFlowHost, isLinguaFlowUrl } from '../utils/site-boundary.js';
-import { DEFAULT_ANTHROPIC_MODEL } from '../supabase/functions/deepseek-chat/anthropic.ts';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 
@@ -73,8 +72,6 @@ test('F3 + F4 + F5 + F6: TTS sincronizado, logout completo, SW sem skipWaiting f
 });
 
 test('B1 + B2 + B3 + B4 + Q2: migration #574 e Edge Functions endurecidas', () => {
-  assert.notEqual(DEFAULT_ANTHROPIC_MODEL, 'claude-haiku-5-5');
-
   const sql = read('supabase/migrations/20261226200000_audit_hardening_574.sql');
   assert.match(sql, /canonical_lexicon_rate_limits/);
   assert.match(sql, /rate_limit_exceeded/);
@@ -91,4 +88,20 @@ test('B1 + B2 + B3 + B4 + Q2: migration #574 e Edge Functions endurecidas', () =
   assert.match(urlImport, /res\.body\?\.cancel\(\)/);
   assert.match(urlImport, /0xff00/);
   assert.match(urlImport, /0x0064/);
+});
+
+test('#576: CORS das Edge Functions só aceita os projetos do LinguaFlow na Vercel', () => {
+  for (const name of ['deepseek-chat', 'tts', 'fluency-assessment', 'url-import']) {
+    const src = read(`supabase/functions/${name}/index.ts`);
+    const literal = src.match(/\/(\^https:.*vercel\\\.app\$)\/\.test\(origin\)/);
+    assert.ok(literal, `${name}: regra da Vercel não encontrada`);
+    const rule = new RegExp(literal[1]);
+    for (const ok of ['https://linguaeflow.vercel.app', 'https://linguaflow-web-tau.vercel.app']) {
+      assert.equal(rule.test(ok), true, `${name} deveria aceitar ${ok}`);
+    }
+    for (const bad of ['https://exemplo-estranho.vercel.app', 'https://evil-linguaflow.vercel.app',
+      'https://linguaflow.evil.vercel.app', 'http://linguaeflow.vercel.app']) {
+      assert.equal(rule.test(bad), false, `${name} deveria recusar ${bad}`);
+    }
+  }
 });

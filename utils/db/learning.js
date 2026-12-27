@@ -107,22 +107,31 @@ export class LearningMethods {
       return this._proxy('assessFluencySubmission', [submissionId]);
     }
     if (!UUID_PATTERN.test(submissionId)) throw new Error('Identificador de avaliação inválido.');
-    const token = await this._getToken();
+    let token = await this._getToken();
     if (!token) throw classifyRequestError(new Error('Sessão expirada. Entre novamente para continuar.'), 401);
+
+    const runRequest = (authToken, signal) => fetch(`${SUPABASE_URL}/functions/v1/fluency-assessment`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${authToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ submission_id: submissionId }),
+      signal,
+    });
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 60000);
     try {
-      const response = await fetch(`${SUPABASE_URL}/functions/v1/fluency-assessment`, {
-        method: 'POST',
-        headers: {
-          apikey: SUPABASE_PUBLISHABLE_KEY,
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ submission_id: submissionId }),
-        signal: controller.signal,
-      });
+      let response = await runRequest(token, controller.signal);
+      if (response.status === 401 && typeof this._refreshTokenIfNeeded === 'function') {
+        const refreshed = await this._refreshTokenIfNeeded({ force: true });
+        if (refreshed?.access_token && refreshed.access_token !== token) {
+          token = refreshed.access_token;
+          response = await runRequest(token, controller.signal);
+        }
+      }
       const text = await response.text();
       let body = {};
       if (text) {

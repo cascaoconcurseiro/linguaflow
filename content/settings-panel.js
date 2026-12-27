@@ -74,11 +74,8 @@ export class SettingsPanel {
     if (this._abort.signal.aborted) return;
     this._buildDOM();
     this._attachListeners();
+    this._applyRetryAttempts = 0;
     this._applyToEngine();
-    if (!document.getElementById('linguaflow-subtitle-host')) {
-      setTimeout(() => this._applyToEngine(), 1000);
-      setTimeout(() => this._applyToEngine(), 3000);
-    }
   }
 
   updateTheme(theme) {
@@ -146,6 +143,8 @@ export class SettingsPanel {
   // Remove os listeners globais e o painel (#466).
   destroy() {
     this.flushPendingSaves();
+    clearTimeout(this._applyRetryTimer);
+    this._applyRetryTimer = null;
     this._abort.abort();
     this.host?.remove();
   }
@@ -216,7 +215,9 @@ export class SettingsPanel {
   }
 
   _applyToEngine() {
-    if (!this.engine) return;
+    if (!this.engine || this._abort.signal.aborted) return;
+    clearTimeout(this._applyRetryTimer);
+    this._applyRetryTimer = null;
 
     const displayModeChanged = this.engine.displayMode !== this.cfg.subtitleMode;
     this.engine.displayMode = this.cfg.subtitleMode;
@@ -279,13 +280,18 @@ export class SettingsPanel {
         colSaved = '#fb923c'; // Laranja (foco/estudando)
       }
 
+      this._applyRetryAttempts = 0;
       host.style.setProperty('--lf-color-known', colKnown);
       host.style.setProperty('--lf-color-saved', colSaved);
       host.style.bottom = `${this.cfg.subtitleBottom}px`;
       host.style.left = `${this.cfg.subtitleHorizontal}%`;
       host.style.transform = `translateX(-${this.cfg.subtitleHorizontal}%)`;
-    } else {
-      setTimeout(() => this._applyToEngine(), 1000);
+    } else if (!this._abort.signal.aborted && (this._applyRetryAttempts || 0) < 15) {
+      this._applyRetryAttempts = (this._applyRetryAttempts || 0) + 1;
+      this._applyRetryTimer = setTimeout(() => {
+        this._applyRetryTimer = null;
+        this._applyToEngine();
+      }, 1000);
     }
   }
 }

@@ -56,6 +56,7 @@ export function openQuickEditModal(app, card) {
     document.removeEventListener('keydown', keyHandler);
     dialog.remove();
   };
+  dialog._lfClose = closeDialog;
   const keyHandler = (e) => {
     if (e.key === 'Escape') closeDialog();
   };
@@ -214,6 +215,7 @@ export async function openCardInfoModal(app, card) {
     document.removeEventListener('keydown', keyHandler);
     dialog.remove();
   };
+  dialog._lfClose = closeDialog;
   const keyHandler = (e) => {
     if (e.key === 'Escape') closeDialog();
   };

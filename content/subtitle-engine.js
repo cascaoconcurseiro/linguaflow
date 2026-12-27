@@ -893,8 +893,13 @@ export class SubtitleEngine {
       document.getElementById(id)?.classList?.toggle('lf-off', !isVisible);
     }
     if (!isVisible) {
+      this._restoreHiddenDomCaptions?.();
       if (document.getElementById('lf-subtitle-panel-wrapper')) this.toggleSubtitlePanel();
-      document.getElementById('lf-speed-popover')?.remove?.();
+      const pop = document.getElementById('lf-speed-popover');
+      if (pop) {
+        if (typeof pop._lfCleanup === 'function') pop._lfCleanup();
+        else pop.remove();
+      }
     }
 
     // Sincroniza com o CC nativo do YouTube. O YouTube memoriza o CC que o
@@ -926,6 +931,7 @@ export class SubtitleEngine {
       this._hiddenYouTubeCaptions.style.display = '';
       this._hiddenYouTubeCaptions = null;
     }
+    this._restoreHiddenDomCaptions?.();
     this._navigationController?.abort('engine-disposed');
     this._lifecycleController.abort('engine-disposed');
     this._managedTimeouts.forEach((id) => clearTimeout(id));
@@ -947,17 +953,7 @@ export class SubtitleEngine {
       try { chrome.runtime.onMessage.removeListener(this._runtimeMessageListener); } catch {}
     }
 
-    const v = this.videoElement || document.querySelector('video');
-    if (this.syncInterval) {
-      if (v && v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(this.syncInterval);
-      else cancelAnimationFrame(this.syncInterval);
-    }
-    if (this._syncTimer) {
-      if (v && v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(this._syncTimer);
-      else cancelAnimationFrame(this._syncTimer);
-    }
     this._stopLoop();
-    if (this._watchdogInterval) clearInterval(this._watchdogInterval);
     if (this._videoWaitInterval) clearInterval(this._videoWaitInterval);
     this._stopSyncLoop();
     this.domCapture?.stop?.();
@@ -965,7 +961,13 @@ export class SubtitleEngine {
     this.shadowContainer?.host?.remove();
     document.getElementById('lf-yt-horizontal-dock')?.remove();
     document.getElementById('lf-yt-btn')?.remove();
-    document.getElementById('lf-subtitle-panel')?.remove();
+    const panelWrapper = document.getElementById('lf-subtitle-panel-wrapper');
+    if (panelWrapper) {
+      if (typeof panelWrapper._lfClose === 'function') panelWrapper._lfClose();
+      else panelWrapper.remove();
+    } else {
+      document.getElementById('lf-subtitle-panel')?.remove();
+    }
     const pop = document.getElementById('lf-speed-popover');
     if (pop) {
       if (typeof pop._lfCleanup === 'function') pop._lfCleanup();

@@ -262,6 +262,9 @@ export async function renderReader(container, app) {
   readerDocumentController?.abort();
   const documentController = new AbortController();
   readerDocumentController = documentController;
+  let progressTimer = null;
+  let pendingProgress = null;
+
   app.onLeaveView?.(() => {
     flushProgressSave?.();
     if (readerDocumentController === documentController) readerDocumentController = null;
@@ -397,9 +400,6 @@ export async function renderReader(container, app) {
     popup.style.left = `${left}px`;
     popup.style.top = `${top}px`;
   }
-
-  let progressTimer = null;
-  let pendingProgress = null;
 
   async function persistProgress(t, lastReadPosition, readingPercentage, isCompleted) {
     if (!t) return;

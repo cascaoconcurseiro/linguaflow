@@ -110,6 +110,7 @@ export function renderLogin(container, app) {
         const res = await db.login(email, password);
         if (res.ok) {
           app.setAuthenticated?.(true);
+          app.onAuthenticated?.();
           app.showToast('Login realizado com sucesso!', 'success');
           app.navigate('home');
         } else {
@@ -125,6 +126,7 @@ export function renderLogin(container, app) {
           const hasSession = !!res.session?.access_token || await db.checkSession().catch(() => false);
           if (hasSession) {
             app.setAuthenticated?.(true);
+            app.onAuthenticated?.();
             app.showToast('Conta criada com sucesso!', 'success');
             app.navigate('home');
             return;

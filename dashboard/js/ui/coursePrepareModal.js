@@ -18,7 +18,8 @@ function lastMode() {
 }
 
 export function openCoursePrepareModal({ lesson, course, onStart }) {
-  document.getElementById('course-prepare-modal-root')?.remove();
+  const existingModal = document.getElementById('course-prepare-modal-root');
+  if (existingModal) (existingModal._lfClose ? existingModal._lfClose() : existingModal.remove());
 
   let selected = lastMode();
   let prefs = loadPrefs();
@@ -101,12 +102,16 @@ export function openCoursePrepareModal({ lesson, course, onStart }) {
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   };
   document.addEventListener('keydown', onKeydown);
+  const onHashChange = () => close();
+  window.addEventListener('hashchange', onHashChange);
 
   function close() {
     document.removeEventListener('keydown', onKeydown);
+    window.removeEventListener('hashchange', onHashChange);
     root.remove();
     previousFocus?.focus?.();
   }
+  root._lfClose = close;
 
   root.addEventListener('change', (e) => {
     if (e.target.name === 'course-difficulty') {

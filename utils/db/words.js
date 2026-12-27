@@ -444,6 +444,7 @@ export class WordsMethods {
   }
 
   async addTagsToWord(wordId, tags) {
+    this._invalidateReadCache();
     if (this.isProxyMode) return this._proxy('addTagsToWord', [wordId, tags]);
     const tagsArray = Array.isArray(tags) ? tags : (tags ? tags.split(',').map(t => t.trim()) : null);
     const res = await this._fetch(`words?id=eq.${wordId}`, {

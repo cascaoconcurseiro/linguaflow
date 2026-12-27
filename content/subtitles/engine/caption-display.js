@@ -665,6 +665,7 @@ export class CaptionDisplayMethods {
   _createWordSpan(text, isExpression, disableHoverPause = false) {
     const span = document.createElement('span');
     span.textContent = text;
+    if (span.dataset) span.dataset.word = text;
 
     // Se for expressão, adiciona uma classe especial para destaque visual (underline sutil)
     const baseClass = isExpression ? 'lf-word lf-expression' : 'lf-word';
@@ -860,7 +861,7 @@ export class CaptionDisplayMethods {
 
       const words = this.shadowContainer.querySelectorAll('.lf-word');
       words.forEach((el) => {
-        const w = el.dataset.word?.toLowerCase();
+        const w = (el.dataset.word || el.textContent || '').trim().toLowerCase();
         if (!w) return;
 
         el.classList.remove(

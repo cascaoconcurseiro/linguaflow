@@ -302,18 +302,12 @@
         }
     });
 
-    const handleNavigate = () => {
-        preloadedVideoKey = '';
-        setTimeout(() => preloadFullSubtitleTrack(), 250);
-    };
-    window.addEventListener('yt-navigate-finish', handleNavigate);
-    document.addEventListener('yt-navigate-finish', handleNavigate);
-
     // ── INTERCEPTAÇÃO DO PLAYER (YouTube API) ────────────────────────────────
     
     // Tenta capturar o player do YouTube para monitorar estados (Pause/Play/Seek)
     let lastPlayerState = -1;
     let monitorAttempts = 0;
+    let monitoredPlayer = null;
     const isWatchLikePage = () => {
         const p = window.location.pathname || '';
         return p.startsWith('/watch') || p.startsWith('/shorts') || p.startsWith('/live') || p.startsWith('/embed');
@@ -324,22 +318,34 @@
             monitorAttempts = 0;
             ensureOriginalTrack();
             preloadFullSubtitleTrack();
-            // Se o YouTube trocar de legenda via API interna, pegamos aqui
-            moviePlayer.addEventListener('onStateChange', (state) => {
-                if (state !== lastPlayerState) {
-                    postBridgeMessage({ type: 'LF_PLAYER_STATE', state });
-                    lastPlayerState = state;
-                }
-                if (state === 1 || state === -1) {
-                    ensureOriginalTrack();
-                }
-            });
-            console.debug('[LinguaFlow] 🎥 Monitor de Player acoplado com sucesso.');
+            if (moviePlayer !== monitoredPlayer) {
+                monitoredPlayer = moviePlayer;
+                // Se o YouTube trocar de legenda via API interna, pegamos aqui
+                moviePlayer.addEventListener('onStateChange', (state) => {
+                    if (state !== lastPlayerState) {
+                        postBridgeMessage({ type: 'LF_PLAYER_STATE', state });
+                        lastPlayerState = state;
+                    }
+                    if (state === 1 || state === -1) {
+                        ensureOriginalTrack();
+                    }
+                });
+                console.debug('[LinguaFlow] 🎥 Monitor de Player acoplado com sucesso.');
+            }
         } else if (isWatchLikePage() && monitorAttempts < 30) {
             monitorAttempts++;
             setTimeout(monitorPlayer, 1000); // Tenta novamente se o player ainda não carregou
         }
     };
+
+    const handleNavigate = () => {
+        preloadedVideoKey = '';
+        setTimeout(() => {
+            monitorPlayer();
+            preloadFullSubtitleTrack();
+        }, 250);
+    };
+    document.addEventListener('yt-navigate-finish', handleNavigate);
 
     // ── MONITOR DE MENU NATIVO ──────────────────────────────────────────────
     

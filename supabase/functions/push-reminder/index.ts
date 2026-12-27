@@ -8,6 +8,32 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   status, headers: { "Content-Type": "application/json" },
 });
 
+const ALLOWED_PUSH_HOST_SUFFIXES = [
+  "fcm.googleapis.com",
+  "android.googleapis.com",
+  ".push.services.mozilla.com",
+  ".notify.windows.com",
+  ".push.apple.com",
+  ".push.samsungosp.com",
+];
+
+function isValidPushEndpoint(raw: unknown): boolean {
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > 2048) return false;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:") return false;
+  if (url.username || url.password) return false;
+  if (url.port && url.port !== "443") return false;
+  const host = url.hostname.toLowerCase();
+  return ALLOWED_PUSH_HOST_SUFFIXES.some((suffix) =>
+    suffix.startsWith(".") ? host.endsWith(suffix) : host === suffix
+  );
+}
+
 function equalConstantTime(a: string, b: string) {
   if (!a || !b || a.length !== b.length) return false;
   let difference = 0;
@@ -55,6 +81,11 @@ Deno.serve(async (req) => {
           Date.now() - new Date(subscription.last_notified_at).getTime() < 20 * 60 * 60 * 1000) {
         continue;
       }
+      if (!isValidPushEndpoint(subscription.endpoint)) {
+        console.warn("push_invalid_endpoint_skipped", { subscriptionId: subscription.id });
+        failed++;
+        continue;
+      }
       const claimToken = crypto.randomUUID();
       const { data: claim, error: claimError } = await admin.rpc("claim_push_subscription", {
         p_subscription_id: subscription.id,
@@ -65,7 +96,7 @@ Deno.serve(async (req) => {
         await webpush.sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify({
           title: candidate.at_risk ? "Não deixe sua ofensiva esfriar" : "Hora de revisar no LinguaFlow",
           body, tag: "linguaflow-daily-reminder", url: "/study",
-        }), { TTL: 60 * 60 });
+        }), { TTL: 60 * 60, timeout: 10_000 });
         const { data: finished, error: finishError } = await admin.rpc("finish_push_subscription_claim", {
           p_subscription_id: subscription.id,
           p_claim_token: claimToken,

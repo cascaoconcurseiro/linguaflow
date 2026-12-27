@@ -10,7 +10,11 @@ function ensureFflate() {
     const tag = document.createElement('script');
     tag.src = 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js';
     tag.onload = () => resolve(window.fflate);
-    tag.onerror = () => reject(new Error('Não foi possível carregar o leitor de EPUB (sem conexão?).'));
+    tag.onerror = () => {
+      fflatePromise = null;
+      tag.remove();
+      reject(new Error('Não foi possível carregar o leitor de EPUB (sem conexão?).'));
+    };
     document.head.appendChild(tag);
   });
   return fflatePromise;

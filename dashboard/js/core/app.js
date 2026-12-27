@@ -41,6 +41,7 @@ const ROUTES_WITH_PARAMS = new Set(['study', 'courses', 'course-practice', 'libr
 // Rotas restauradas ao recarregar (hash da URL). O player volta para Cursos:
 // a sessão parcial já foi salva ao sair e a lição precisa de parâmetros.
 const RESTORABLE_ROUTES = new Set(['home', 'courses', 'library', 'progress', 'stories', 'settings', 'fluency-check']);
+const DIRECT_PATH_ROUTES = new Set([...RESTORABLE_ROUTES, 'study', 'reader', 'stats', 'leagues', 'admin']);
 const hashRouteFor = (route) => (route === 'course-practice' ? 'courses' : route);
 
 // Purga caches de versões anteriores do PWA para impedir que clientes fiquem presos em assets defasados
@@ -245,48 +246,39 @@ class App {
 
     // Auto-logout no caso do token expirar (401)
     window.addEventListener('lf_auth_expired', () => {
+      this._clearClientSessionState();
       this.setAuthenticated(false);
       this.navigate('login');
     });
 
+    // Escuta mensagens do service worker (palavra salva no player / sessão expirada)
+    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+      chrome.runtime.onMessage.addListener((msg) => {
+        if (msg.type === 'AUTH_EXPIRED') {
+          this._clearClientSessionState();
+          this.setAuthenticated(false);
+          this.navigate('login');
+        } else if (this.isAuthenticated && (msg.type === 'REFRESH_DASHBOARD' || msg.type === 'WORD_SAVED')) {
+          this.updateGlobalStats().catch(() => {});
+          // Se a view ativa for home ou library, força re-render
+          if (this.currentRoute === 'home' || this.currentRoute === 'library') {
+            const container = this.viewContainers[this.currentRoute];
+            if (container) this.renderRouteView(this.currentRoute, container);
+          }
+        }
+      });
+    }
+
     if (!isAuthenticated) {
       this.navigate('login');
     } else {
-      // Update global stats
-      this.updateGlobalStats().catch(e => console.warn('[App] Erro ao atualizar stats:', e));
-      // Garante perfil de usuário no Supabase (XP/gamificação)
-      db.ensureUserStats().catch(() => {});
-      import('../ui/systemNotice.js').then((m) => m.showSystemNotice(db)).catch(() => {});
-      // Sincroniza preferências de TTS do Supabase para localStorage (lidas por tts.js/studyView/readerView)
-      db.getSettings(['lf_tts_lang', 'lf_tts_speed']).then((s) => {
-        try {
-          if (s?.lf_tts_lang) localStorage.setItem('lf_tts_lang', s.lf_tts_lang);
-          if (s?.lf_tts_speed) localStorage.setItem('lf_tts_speed', s.lf_tts_speed);
-        } catch { /* silent */ }
-      }).catch(() => {});
-      this.revealAdminEntry();
+      this.onAuthenticated();
       // Rota inicial: hash tem precedência; fallback para pathname (ex: Web Push /study)
       const { route: hashRoute, params: hashParams } = parseRouteHash(window.location.hash);
       const pathRoute = (window.location.pathname || '').replace(/^\/+|\/+$/g, '').split('/')[0];
       if (RESTORABLE_ROUTES.has(hashRoute)) this.navigate(hashRoute, hashParams);
-      else if (RESTORABLE_ROUTES.has(pathRoute)) this.navigate(pathRoute);
+      else if (RESTORABLE_ROUTES.has(pathRoute) || DIRECT_PATH_ROUTES.has(pathRoute)) this.navigate(pathRoute);
       else this.navigate('home');
-      // Escuta mensagens do service worker (palavra salva no player)
-      if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
-        chrome.runtime.onMessage.addListener((msg) => {
-          if (msg.type === 'AUTH_EXPIRED') {
-            this.setAuthenticated(false);
-            this.navigate('login');
-          } else if (msg.type === 'REFRESH_DASHBOARD' || msg.type === 'WORD_SAVED') {
-            this.updateGlobalStats().catch(() => {});
-            // Se a view ativa for home ou library, força re-render
-            if (this.currentRoute === 'home' || this.currentRoute === 'library') {
-              const container = this.viewContainers[this.currentRoute];
-              if (container) this.renderRouteView(this.currentRoute, container);
-            }
-          }
-        });
-      }
     }
 
     // Só revele o shell depois que navigate() instalou a primeira tela.
@@ -713,23 +705,41 @@ class App {
     });
   }
 
+  onAuthenticated() {
+    this.updateGlobalStats().catch(e => console.warn('[App] Erro ao atualizar stats:', e));
+    db.ensureUserStats().catch(() => {});
+    import('../ui/systemNotice.js').then((m) => m.showSystemNotice(db)).catch(() => {});
+    // Sincroniza preferências de TTS do Supabase para localStorage (lidas por tts.js/studyView/readerView)
+    db.getSettings(['lf_tts_lang', 'lf_tts_speed']).then((s) => {
+      try {
+        if (s?.lf_tts_lang) localStorage.setItem('lf_tts_lang', s.lf_tts_lang);
+        if (s?.lf_tts_speed) localStorage.setItem('lf_tts_speed', s.lf_tts_speed);
+      } catch { /* silent */ }
+    }).catch(() => {});
+    this.revealAdminEntry();
+  }
+
+  _clearClientSessionState() {
+    Object.values(this.viewContainers || {}).forEach((el) => el?.remove?.());
+    this.viewContainers = {};
+    const adminItem = document.getElementById('profile-admin-item');
+    if (adminItem) {
+      adminItem.hidden = true;
+      adminItem.textContent = 'Administração';
+      adminItem.removeAttribute('aria-label');
+    }
+    try {
+      localStorage.removeItem('lf_saved_stories');
+      localStorage.removeItem('lf_reader_texts');
+      sessionStorage.removeItem('lf_admin_token');
+    } catch { /* storage indisponível */ }
+  }
+
   async logout() {
     try {
       await db.logout();
     } finally {
-      Object.values(this.viewContainers || {}).forEach((el) => el?.remove?.());
-      this.viewContainers = {};
-      const adminItem = document.getElementById('profile-admin-item');
-      if (adminItem) {
-        adminItem.hidden = true;
-        adminItem.textContent = 'Administração';
-        adminItem.removeAttribute('aria-label');
-      }
-      try {
-        localStorage.removeItem('lf_saved_stories');
-        localStorage.removeItem('lf_reader_texts');
-        sessionStorage.removeItem('lf_admin_token');
-      } catch { /* storage indisponível */ }
+      this._clearClientSessionState();
       this.setAuthenticated(false);
       this.navigate('login');
     }

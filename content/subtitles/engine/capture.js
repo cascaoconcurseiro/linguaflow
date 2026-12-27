@@ -245,8 +245,12 @@ export class CaptureMethods {
         if (this._ready) {
           if (v && v.requestVideoFrameCallback) {
             this._syncTimer = v.requestVideoFrameCallback(this._syncLoop);
+            this._syncTimerKind = 'rvfc';
+            this._syncTimerVideo = v;
           } else {
             this._syncTimer = requestAnimationFrame(this._syncLoop);
+            this._syncTimerKind = 'raf';
+            this._syncTimerVideo = null;
           }
         }
       };
@@ -254,8 +258,12 @@ export class CaptureMethods {
       const v = this.videoElement || document.querySelector('video');
       if (v && v.requestVideoFrameCallback) {
         this._syncTimer = v.requestVideoFrameCallback(this._syncLoop);
+        this._syncTimerKind = 'rvfc';
+        this._syncTimerVideo = v;
       } else {
         this._syncTimer = requestAnimationFrame(this._syncLoop);
+        this._syncTimerKind = 'raf';
+        this._syncTimerVideo = null;
       }
       console.debug('[LinguaFlow] Sync loop legado iniciado com precisão de frame');
     } else {
@@ -538,6 +546,10 @@ export class CaptureMethods {
         if (domSelector && this.isActivated) {
           const domContainer = document.querySelector(domSelector);
           if (domContainer) {
+            if (this._hiddenDomCaptions && this._hiddenDomCaptions !== domContainer) {
+              this._hiddenDomCaptions.style.opacity = '';
+            }
+            this._hiddenDomCaptions = domContainer;
             domContainer.style.opacity = '0'; // Oculta nativo
             const text = (domContainer.innerText || domContainer.textContent || '').trim();
             if (text && text !== this.lastText) {
@@ -548,7 +560,13 @@ export class CaptureMethods {
               closeDomCue(this.cues, t);
               this.renderDual('', '');
             }
+          } else if (this.lastText) {
+            this.lastText = '';
+            closeDomCue(this.cues, t);
+            this.renderDual('', '');
           }
+        } else if (domSelector && !this.isActivated) {
+          this._restoreHiddenDomCaptions();
         } else if (cuesToSearch && cuesToSearch.length > 0) {
           // Otimização: Se o vídeo está pausado, não precisamos filtrar cues repetidamente
           if (v.paused && this.lastText !== '') {
@@ -615,7 +633,11 @@ export class CaptureMethods {
         }
         console.error('[LinguaFlow] Erro crítico no sync loop:', err);
         // Tenta continuar o loop após um pequeno respiro para não travar a aba se for erro contínuo
-        setTimeout(() => this._continueLoop(loop, this.videoElement), 100);
+        clearTimeout(this._syncRecoveryTimer);
+        this._syncRecoveryTimer = setTimeout(() => {
+          this._syncRecoveryTimer = null;
+          if (!this._disposed) this._continueLoop(loop, this.videoElement);
+        }, 100);
       }
     };
 
@@ -679,39 +701,59 @@ export class CaptureMethods {
     return normalizeSubtitleCasing(cleaned);
   }
 
+  _restoreHiddenDomCaptions() {
+    if (this._hiddenDomCaptions) {
+      this._hiddenDomCaptions.style.opacity = '';
+      this._hiddenDomCaptions = null;
+    }
+  }
+
   _continueLoop(loop, v) {
+    if (this._disposed) return;
     if (v && v.requestVideoFrameCallback) {
       this.syncInterval = v.requestVideoFrameCallback(loop);
+      this._syncIntervalKind = 'rvfc';
+      this._syncIntervalVideo = v;
     } else {
       this.syncInterval = requestAnimationFrame(loop);
+      this._syncIntervalKind = 'raf';
+      this._syncIntervalVideo = null;
     }
   }
 
   _stopSyncLoop() {
-    const v = this.videoElement || document.querySelector('video');
+    this._ready = false;
+    if (this._syncRecoveryTimer) {
+      clearTimeout(this._syncRecoveryTimer);
+      this._syncRecoveryTimer = null;
+    }
     if (this._watchdogInterval) {
       clearInterval(this._watchdogInterval);
       this._watchdogInterval = null;
     }
     if (this.syncInterval) {
-      if (v && v.cancelVideoFrameCallback) {
+      if (this._syncIntervalKind === 'rvfc' && this._syncIntervalVideo?.cancelVideoFrameCallback) {
         try {
-          v.cancelVideoFrameCallback(this.syncInterval);
+          this._syncIntervalVideo.cancelVideoFrameCallback(this.syncInterval);
         } catch {}
       } else {
         cancelAnimationFrame(this.syncInterval);
       }
       this.syncInterval = null;
+      this._syncIntervalKind = null;
+      this._syncIntervalVideo = null;
     }
     if (this._syncTimer) {
-      if (v && v.cancelVideoFrameCallback) {
+      if (this._syncTimerKind === 'rvfc' && this._syncTimerVideo?.cancelVideoFrameCallback) {
         try {
-          v.cancelVideoFrameCallback(this._syncTimer);
+          this._syncTimerVideo.cancelVideoFrameCallback(this._syncTimer);
         } catch {}
       } else {
         cancelAnimationFrame(this._syncTimer);
       }
       this._syncTimer = null;
+      this._syncTimerKind = null;
+      this._syncTimerVideo = null;
     }
   }
 

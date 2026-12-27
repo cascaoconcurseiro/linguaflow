@@ -113,8 +113,10 @@ export async function renderStudy(container, app, params = {}) {
     studyTimers.forEach(clearTimeout);
     studyTimers.clear();
     closeFeedbackAudio();
-    document.getElementById('anki-quick-edit-dialog')?.remove();
-    document.getElementById('anki-card-info-dialog')?.remove();
+    const quickEditDialog = document.getElementById('anki-quick-edit-dialog');
+    if (quickEditDialog) (quickEditDialog._lfClose ? quickEditDialog._lfClose() : quickEditDialog.remove());
+    const cardInfoDialog = document.getElementById('anki-card-info-dialog');
+    if (cardInfoDialog) (cardInfoDialog._lfClose ? cardInfoDialog._lfClose() : cardInfoDialog.remove());
     if (window.currentKeydownHandler) {
       document.removeEventListener('keydown', window.currentKeydownHandler);
       window.currentKeydownHandler = null;
@@ -628,7 +630,7 @@ function parseChunks(card) {
         break;
       }
     }
-    return Array.isArray(arr) ? arr.map(normChunk).filter(c => c.eng) : [];
+    return Array.isArray(arr) ? arr.filter(c => c && typeof c === 'object').map(normChunk).filter(c => c.eng) : [];
   } catch {
     return [];
   }
@@ -867,7 +869,11 @@ async function prewarmCard(card) {
     if (needsWordRepair && data.word_pt) {
       wordData.translation = data.word_pt;
       card.translation = data.word_pt;
-      if (wordEntry) wordEntry.pt = data.word_pt;
+      if (wordEntry) {
+        wordEntry.pt = data.word_pt;
+      } else {
+        wordEntry = { eng: word, pt: data.word_pt, phon: wordData.phonetic || '', is_context: false, is_word: true };
+      }
       chunks = [...chunks.filter(c => !c?.is_word && c?.eng?.toLowerCase() !== word?.toLowerCase()), wordEntry];
     }
 
@@ -2113,6 +2119,7 @@ async function handleUndo(app) {
   // toda essa janela, então é a mesma trava que já protege handleGrade.
   if (gradeBusy) return;
   if (!lastReview || !lastReview.prevCard) return;
+  const operationGeneration = studyViewGeneration;
   const { prevCard, card, reviewLogId, isCorrect } = lastReview;
   lastReview = null;
   updateUndoButton();
@@ -2124,23 +2131,33 @@ async function handleUndo(app) {
 
   let restoredCard = card;
   try {
-    const undone = await lfDb.undoReview(prevCard, reviewLogId);
+    const mutationPromise = lfDb.undoReview(prevCard, reviewLogId);
+    cardMutationPromise = mutationPromise;
+    const undone = await mutationPromise;
+    if (!studyViewActive || operationGeneration !== studyViewGeneration) return;
     sessionXp = Math.max(0, sessionXp - (undone?.xpReverted || 0));
     if (undone?.card) {
       restoredCard = { ...undone.card, wordData: card.wordData || prevCard.wordData };
     }
   } catch (e) {
     console.error('Falha ao desfazer:', e);
-    lastReview = { prevCard, card, reviewLogId, isCorrect };
-    updateUndoButton();
-    app.showToast('Não foi possível desfazer.', 'error');
+    if (studyViewActive && operationGeneration === studyViewGeneration) {
+      lastReview = { prevCard, card, reviewLogId, isCorrect };
+      updateUndoButton();
+      app.showToast('Não foi possível desfazer.', 'error');
+    }
     return;
   } finally {
-    gradeBusy = false;
-    document.querySelectorAll('.grade-btn').forEach(btn => { btn.disabled = false; });
-    const currentBuryBtn = document.getElementById('bury-btn');
-    if (currentBuryBtn) currentBuryBtn.disabled = false;
+    if (cardMutationPromise) cardMutationPromise = null;
+    if (operationGeneration === studyViewGeneration) {
+      gradeBusy = false;
+      document.querySelectorAll('.grade-btn').forEach(btn => { btn.disabled = false; });
+      const currentBuryBtn = document.getElementById('bury-btn');
+      if (currentBuryBtn) currentBuryBtn.disabled = false;
+    }
   }
+
+  if (!studyViewActive || operationGeneration !== studyViewGeneration) return;
 
   // Reverte o progresso da sessão e recoloca o card no topo da fila.
   // Se o card tinha sido reagendado como learning, sai da fila de espera.

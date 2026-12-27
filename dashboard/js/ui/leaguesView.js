@@ -1,5 +1,6 @@
 // dashboard/js/ui/leaguesView.js — Tela de Ligas: liga atual, ranking da semana e os 5 que avançam.
 import { db as lfDb } from '../../../utils/db.js';
+import { escapeHTML } from '../../../utils/html.js';
 
 export async function renderLeagues(container, app) {
   // 1. Setup Data
@@ -24,7 +25,7 @@ export async function renderLeagues(container, app) {
   const currentLeague = leagues[currentLeagueIndex];
 
   // 2. Fetch Leaderboard from Supabase
-  const realUsers = await lfDb.getLeaderboard(currentLeagueIndex, 20);
+  const realUsers = (await lfDb.getLeaderboard(currentLeagueIndex, 20)) || [];
   
   // Map real users to leaderboard format
   const allEntries = realUsers.map(u => ({
@@ -196,7 +197,7 @@ export async function renderLeagues(container, app) {
   container.innerHTML = `
     <div class="league-container">
       <div class="league-header">
-        <h2 class="league-title">Liga ${currentLeague}</h2>
+        <h2 class="league-title">Liga ${escapeHTML(currentLeague)}</h2>
         <p class="league-subtitle">Top 5 avançam para a próxima liga</p>
         <p class="league-context"><strong>Liga opcional:</strong> XP registra diferentes atividades no app e não mede domínio. Prática livre não pontua nem altera sua revisão.</p>
       </div>
@@ -208,7 +209,9 @@ export async function renderLeagues(container, app) {
           let rankClasses = 'rank-number';
           if (index < 3) rankClasses += ' top-3';
 
-          const initial = entry.name.charAt(0).toUpperCase();
+          const safeName = escapeHTML(entry.name);
+          const safeInitial = escapeHTML(entry.name.charAt(0).toUpperCase());
+          const safeXp = Number(entry.xp) || 0;
 
           let borderHtml = '';
           if (index === 4) { // After 5th place
@@ -217,9 +220,9 @@ export async function renderLeagues(container, app) {
           return `
             <div class="leaderboard-item ${entry.isUser ? 'is-user' : ''}" id="rank-${index}">
               <div class="${rankClasses}">${rankHtml}</div>
-              <div class="user-avatar">${initial}</div>
-              <div class="user-name">${entry.name}</div>
-              <div class="user-xp">${entry.xp} XP</div>
+              <div class="user-avatar">${safeInitial}</div>
+              <div class="user-name">${safeName}</div>
+              <div class="user-xp">${safeXp} XP</div>
             </div>
             ${borderHtml}
           `;

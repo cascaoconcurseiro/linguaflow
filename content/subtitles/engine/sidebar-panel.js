@@ -61,12 +61,14 @@ export class SidebarPanelMethods {
     const closePanel = () => {
       if (panelAbort.signal.aborted) return;
       panelAbort.abort();
+      document.querySelectorAll('button[data-action="panel"], #lf-yt-panel-btn').forEach((b) => b.classList.remove('is-active'));
       panel.style.transform = 'translateX(100%)';
       setTimeout(() => {
         wrapper.remove();
         if (panelTrigger && document.contains(panelTrigger)) panelTrigger.focus({ preventScroll: true });
       }, 300);
     };
+    wrapper._lfClose = closePanel;
 
     const header = document.createElement('div');
     header.className = 'lf-panel-header';
@@ -332,16 +334,11 @@ export class SidebarPanelMethods {
     const panelBtns = document.querySelectorAll('button[data-action="panel"], #lf-yt-panel-btn');
     if (wrapper) {
       panelBtns.forEach((b) => b.classList.remove('is-active'));
-      const overlay = wrapper.querySelector('div');
-      const panel = wrapper.querySelector('#lf-subtitle-panel');
-      if (overlay && panel) {
-        overlay.style.opacity = '0';
-        panel.style.transform = 'translateX(100%)';
-        setTimeout(() => wrapper.remove(), 300);
+      if (typeof wrapper._lfClose === 'function') {
+        wrapper._lfClose();
       } else {
         wrapper.remove();
       }
-
       return;
     }
 

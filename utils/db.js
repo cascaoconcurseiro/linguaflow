@@ -79,9 +79,10 @@ class Database {
   // ainda vale — relógio local atrasado ou JWT encurtado no projeto.
   async _refreshTokenIfNeeded({ force = false } = {}) {
     if (this._refreshPromise) return this._refreshPromise;
+    const authGen = this._authGeneration || 0;
 
     const session = await this._readSession();
-    if (!session) return null;
+    if (!session || (this._authGeneration || 0) !== authGen) return null;
 
     // Sessão legada (salva antes do refresh existir): usa como está;
     // se o token já venceu, o tratamento de 401 em _fetch desloga.
@@ -103,6 +104,9 @@ class Database {
         });
         const data = await res.json().catch(() => ({}));
 
+        // Logout ocorreu enquanto o refresh estava em voo: não ressuscita nem redispara logout.
+        if ((this._authGeneration || 0) !== authGen) return null;
+
         if (!res.ok) {
           // Refresh token inválido/expirado: sessão morta de verdade — logout explícito
           console.warn('[DB] Refresh de sessão rejeitado. Deslogando.', data.error_description || res.status);
@@ -122,9 +126,11 @@ class Database {
           expires_at: Date.now() + ((data.expires_in || 3600) * 1000),
           user: data.user || session.user,
         };
+        if ((this._authGeneration || 0) !== authGen) return null;
         await this._saveSession(newSession);
         return newSession;
       } catch (e) {
+        if ((this._authGeneration || 0) !== authGen) return null;
         // Erro de rede (offline etc.): NÃO desloga — mantém a sessão atual
         console.warn('[DB] Falha de rede no refresh, mantendo sessão atual:', e.message);
         return session;
@@ -329,7 +335,7 @@ class Database {
     this._authGeneration = (this._authGeneration || 0) + 1;
     await this.clearFluencyCheckDraft();
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.remove('lf_supabase_session');
+      await Promise.resolve(chrome.storage.local.remove('lf_supabase_session')).catch(() => {});
     }
     if (typeof window !== 'undefined' && window.localStorage) {
       localStorage.removeItem('lf_supabase_session');

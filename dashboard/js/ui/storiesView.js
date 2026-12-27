@@ -1240,26 +1240,29 @@ export function renderStories(container, app, params = {}) {
     wordModalBusy = true;
     if (btnKnownWord) btnKnownWord.disabled = true;
     if (btnSaveWord) btnSaveWord.disabled = true;
+    const orig = btnKnownWord.textContent;
     try {
-      const orig = btnKnownWord.textContent;
       btnKnownWord.textContent = 'Gravando…';
       await db.markAsKnown?.(currentSelectedWord, 'en');
       const spans = document.querySelectorAll('.story-word');
       spans.forEach(span => {
-        if (span.textContent.toLowerCase().includes(currentSelectedWord)) {
+        const token = span.textContent.replace(/[^a-zA-Z0-9'-]/g, '').toLowerCase();
+        if (token === currentSelectedWord) {
           span.classList.remove('saved');
           span.classList.add('known');
         }
       });
       app.showToast(`"${currentSelectedWord}" marcada como conhecida! ✓`, 'success');
-      btnKnownWord.textContent = orig;
       closeWordModal();
     } catch (e) {
       console.warn('[Stories] Falha ao marcar conhecida:', e);
       app.showToast('Erro ao marcar palavra como conhecida', 'error');
     } finally {
       wordModalBusy = false;
-      if (btnKnownWord) btnKnownWord.disabled = false;
+      if (btnKnownWord) {
+        btnKnownWord.textContent = orig;
+        btnKnownWord.disabled = false;
+      }
       if (btnSaveWord) btnSaveWord.disabled = false;
     }
   });
@@ -1298,7 +1301,8 @@ export function renderStories(container, app, params = {}) {
       
       const spans = document.querySelectorAll('.story-word');
       spans.forEach(span => {
-        if (span.textContent.toLowerCase().includes(currentSelectedWord)) {
+        const token = span.textContent.replace(/[^a-zA-Z0-9'-]/g, '').toLowerCase();
+        if (token === currentSelectedWord) {
           span.classList.add('saved');
         }
       });

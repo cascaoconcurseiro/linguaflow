@@ -133,11 +133,16 @@ function isBlockedIPv6(groups: number[]): boolean {
   const first = groups[0];
   if ((first & 0xff00) === 0xff00) return true; // ff00::/8 multicast
   if ((first & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+  if ((first & 0xffc0) === 0xfec0) return true; // fec0::/10 deprecated site-local
   if ((first & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local
+  if (groups.slice(0, 6).every((g) => g === 0)) return true; // ::/96 (IPv4-compatible IPv6)
   if (first === 0x2002) {
     // 2002::/16 (6to4) — valida o IPv4 embutido nos grupos 1 e 2
     const a = (groups[1] >> 8) & 0xff, b = groups[1] & 0xff;
     return isBlockedIPv4(a, b);
+  }
+  if (groups[0] === 0x0064 && groups[1] === 0xff9b && groups[2] === 0x0001) {
+    return true; // 64:ff9b:1::/48 (local-use NAT64)
   }
   if (groups[0] === 0x0064 && groups[1] === 0xff9b && groups[2] === 0 && groups[3] === 0 && groups[4] === 0 && groups[5] === 0) {
     // 64:ff9b::/96 (NAT64) — valida o IPv4 embutido
@@ -196,9 +201,11 @@ async function safeParseUrl(raw: string): Promise<URL | null> {
   return url;
 }
 
+class ImportError extends Error {}
+
 async function fetchWithGuardedRedirects(rawUrl: string, signal: AbortSignal): Promise<Response> {
   let current = await safeParseUrl(rawUrl);
-  if (!current) throw new Error("URL inválida ou aponta pra rede interna.");
+  if (!current) throw new ImportError("URL inválida ou aponta pra rede interna.");
   for (let i = 0; i <= MAX_REDIRECTS; i++) {
     const res = await fetch(current.toString(), {
       signal,
@@ -208,14 +215,20 @@ async function fetchWithGuardedRedirects(rawUrl: string, signal: AbortSignal): P
     const location = res.headers.get("location");
     if (res.status >= 300 && res.status < 400 && location) {
       await res.body?.cancel();
-      const next = await safeParseUrl(new URL(location, current).toString());
-      if (!next) throw new Error("Redirecionamento pra um endereço bloqueado.");
+      let resolved: string;
+      try {
+        resolved = new URL(location, current).toString();
+      } catch {
+        throw new ImportError("Redirecionamento pra um endereço inválido.");
+      }
+      const next = await safeParseUrl(resolved);
+      if (!next) throw new ImportError("Redirecionamento pra um endereço bloqueado.");
       current = next;
       continue;
     }
     return res;
   }
-  throw new Error("Redirecionamentos demais — não segui a importação.");
+  throw new ImportError("Redirecionamentos demais — não segui a importação.");
 }
 
 function decodeEntities(s: string): string {
@@ -315,7 +328,8 @@ Deno.serve(async (req) => {
       const upstreamSignal = AbortSignal.any([req.signal, AbortSignal.timeout(UPSTREAM_BUDGET_MS)]);
       res = await fetchWithGuardedRedirects(rawUrl, upstreamSignal);
     } catch (e) {
-      return new Response(JSON.stringify({ error: (e as Error).message || "Não foi possível acessar essa URL." }), {
+      const safeMessage = e instanceof ImportError ? e.message : "Não foi possível acessar essa URL.";
+      return new Response(JSON.stringify({ error: safeMessage }), {
         status: 400, headers: cors,
       });
     }

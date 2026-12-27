@@ -165,7 +165,7 @@ Deno.serve(async (req) => {
       model: "deepseek-chat",
       messages: body.messages,
       temperature: typeof body.temperature === "number" ? Math.min(Math.max(body.temperature, 0), 1.5) : 0.7,
-      max_tokens: Math.min(Number(body.max_tokens) || 800, MAX_TOKENS_CAP),
+      max_tokens: Math.max(1, Math.min(Math.floor(Number(body.max_tokens) || 800), MAX_TOKENS_CAP)),
       stream: wantStream,
     };
     // 3b. Provedor Claude (opt-in). Mesma validação, quota e formato de resposta.

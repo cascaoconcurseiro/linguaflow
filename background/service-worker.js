@@ -275,16 +275,21 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return false;
     }
     (async () => {
-      const queue = await readLocal(PENDING_WORD_SAVES_KEY) || {};
       if (request.type === 'RETRY_FAILED_WORD_SAVES' || request.type === 'DISCARD_FAILED_WORD_SAVES') {
-        for (const [id, item] of Object.entries(queue)) {
-          if (!item?.failed) continue;
-          if (request.type === 'DISCARD_FAILED_WORD_SAVES') delete queue[id];
-          else queue[id] = { ...item, failed: false, attempts: 0, queuedAt: Number(item.queuedAt || 0) + 1 };
-        }
-        await writeLocal({ [PENDING_WORD_SAVES_KEY]: queue });
+        const queue = await withWordSaveQueueLock(async () => {
+          const current = await readLocal(PENDING_WORD_SAVES_KEY) || {};
+          for (const [id, item] of Object.entries(current)) {
+            if (!item?.failed) continue;
+            if (request.type === 'DISCARD_FAILED_WORD_SAVES') delete current[id];
+            else current[id] = { ...item, failed: false, attempts: 0, queuedAt: Number(item.queuedAt || 0) + 1 };
+          }
+          await writeLocal({ [PENDING_WORD_SAVES_KEY]: current });
+          return current;
+        });
         if (request.type === 'RETRY_FAILED_WORD_SAVES') syncPendingWordSaves();
+        return { ok: true, ...summarizeWordSaveQueue(queue) };
       }
+      const queue = await readLocal(PENDING_WORD_SAVES_KEY) || {};
       return { ok: true, ...summarizeWordSaveQueue(queue) };
     })().then(sendResponse).catch((error) => sendResponse({ ok: false, error: error?.message || String(error) }));
     return true;
@@ -708,6 +713,13 @@ Sentido: [Uma única frase super curta explicando o sentido neste contexto]
 // ── Fila local-first de palavras ────────────────────────────────────────────
 const PENDING_WORD_SAVES_KEY = 'lf_pending_word_saves_v1';
 let wordSaveSyncPromise = null;
+let wordSaveQueueLock = Promise.resolve();
+
+function withWordSaveQueueLock(fn) {
+  const next = wordSaveQueueLock.then(fn, fn);
+  wordSaveQueueLock = next.catch(() => {});
+  return next;
+}
 
 function readLocal(key) {
   return new Promise((resolve) => chrome.storage.local.get(key, (value) => resolve(value?.[key])));
@@ -739,24 +751,26 @@ async function enqueueWordSave(payload) {
   if (!payload?.word) throw new Error('Palavra ausente');
   const lang = payload.lang || 'en';
   const id = `${lang}:${String(payload.word).trim().toLocaleLowerCase()}`;
-  const queue = await readLocal(PENDING_WORD_SAVES_KEY) || {};
-  queue[id] = {
-    id,
-    // A sincronização compara versões por este marcador. Date.now() sozinho
-    // pode repetir no mesmo milissegundo e fazer a versão antiga apagar a nova.
-    queuedAt: Math.max(Date.now(), Number(queue[id]?.queuedAt || 0) + 1),
-    attempts: 0,
-    payload: {
-      ...(queue[id]?.payload || {}),
-      ...payload,
-      category: payload.category || queue[id]?.payload?.category || classifyWordStatic(payload.word),
-      // Base64 de screenshot tornava a fila pesada e bloqueava o clique.
-      // O clipe do vídeo é a mídia canônica; snapshot não entra no caminho P0.
-      snapshot: null,
-    },
-  };
-  await writeLocal({ [PENDING_WORD_SAVES_KEY]: queue });
-  return queue[id];
+  return withWordSaveQueueLock(async () => {
+    const queue = await readLocal(PENDING_WORD_SAVES_KEY) || {};
+    queue[id] = {
+      id,
+      // A sincronização compara versões por este marcador. Date.now() sozinho
+      // pode repetir no mesmo milissegundo e fazer a versão antiga apagar a nova.
+      queuedAt: Math.max(Date.now(), Number(queue[id]?.queuedAt || 0) + 1),
+      attempts: 0,
+      payload: {
+        ...(queue[id]?.payload || {}),
+        ...payload,
+        category: payload.category || queue[id]?.payload?.category || classifyWordStatic(payload.word),
+        // Base64 de screenshot tornava a fila pesada e bloqueava o clique.
+        // O clipe do vídeo é a mídia canônica; snapshot não entra no caminho P0.
+        snapshot: null,
+      },
+    };
+    await writeLocal({ [PENDING_WORD_SAVES_KEY]: queue });
+    return queue[id];
+  });
 }
 
 async function refineSavedWord(id, word, currentCategory, currentTranslation) {
@@ -859,25 +873,29 @@ async function syncPendingWordSaves() {
           const result = await db.saveWord(item.payload);
           if (!result?.ok) throw new Error('save_not_confirmed');
 
-          const latest = await readLocal(PENDING_WORD_SAVES_KEY) || {};
-          // Não apaga uma versão mais nova enfileirada enquanto esta sincronizava.
-          if (latest[id]?.queuedAt === item.queuedAt) {
-            delete latest[id];
-            await writeLocal({ [PENDING_WORD_SAVES_KEY]: latest });
-          }
+          await withWordSaveQueueLock(async () => {
+            const latest = await readLocal(PENDING_WORD_SAVES_KEY) || {};
+            // Não apaga uma versão mais nova enfileirada enquanto esta sincronizava.
+            if (latest[id]?.queuedAt === item.queuedAt) {
+              delete latest[id];
+              await writeLocal({ [PENDING_WORD_SAVES_KEY]: latest });
+            }
+          });
           notifyDashboards(item.payload.word, { held: result.waitingReason === 'backlog' });
           updateBadge();
           refineSavedWord(result.id, item.payload.word, item.payload.category, item.payload.translation).catch(() => {});
           setTimeout(backfillMissingSentences, 2000);
         } catch (error) {
-          const latest = await readLocal(PENDING_WORD_SAVES_KEY) || {};
-          if (latest[id]?.queuedAt === item.queuedAt) {
-            latest[id].attempts = (latest[id].attempts || 0) + 1;
-            latest[id].lastError = String(error?.message || error).slice(0, 160);
-            // Recusa do servidor não melhora repetindo: para e mostra no popup.
-            if (isPermanentSaveError(error)) latest[id].failed = true;
-            await writeLocal({ [PENDING_WORD_SAVES_KEY]: latest });
-          }
+          await withWordSaveQueueLock(async () => {
+            const latest = await readLocal(PENDING_WORD_SAVES_KEY) || {};
+            if (latest[id]?.queuedAt === item.queuedAt) {
+              latest[id].attempts = (latest[id].attempts || 0) + 1;
+              latest[id].lastError = String(error?.message || error).slice(0, 160);
+              // Recusa do servidor não melhora repetindo: para e mostra no popup.
+              if (isPermanentSaveError(error)) latest[id].failed = true;
+              await writeLocal({ [PENDING_WORD_SAVES_KEY]: latest });
+            }
+          });
         }
       }
     }

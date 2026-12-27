@@ -812,7 +812,7 @@ export class WordPopup {
     // Auto-carrega contexto
     if (this.context && !this._contextExplained) {
       this._explainContext(this.word, this.context);
-    } else if (!this.context) {
+    } else if (!this.context && !this._contextExplained) {
       this._generateContext(this.word);
     }
   }
